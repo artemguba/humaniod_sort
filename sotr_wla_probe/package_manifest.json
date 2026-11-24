@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "mode": "observation-only Dex1 protocol probe",
+  "applies_model_actions": false,
+  "calibrated_camera_extrinsics": false,
+  "inspire_policy_adapter": false,
+  "unitree_source_commit": "0a1aa87be8f775c7883fcd27216e3666ac18a8c5",
+  "checks_passed": [
+    "Python syntax",
+    "Bash syntax",
+    "base-frame invariance",
+    "rot6d column order",
+    "three real USD camera mounting frames",
+    "Unitree msgpack websocket roundtrip",
+    "server error propagation",
+    "nonfinite action rejection"
+  ],
+  "not_tested_locally": [
+    "Isaac Sim GPU rendering",
+    "real model inference"
+  ]
+}

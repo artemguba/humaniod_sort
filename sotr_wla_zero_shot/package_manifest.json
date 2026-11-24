@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "object": "036_wood_block",
+  "source_episode": "episode_0007",
+  "mode": "published base weights, no LoRA, no training",
+  "local_checks_passed": [
+    "source file identity",
+    "USD composition and texture resolution",
+    "expert callback matches original replay each tick",
+    "start and goal fit head-camera field of view",
+    "geometry and error criteria",
+    "adapter identity rejection",
+    "real websocket/msgpack transport",
+    "NaN action rejection",
+    "archive",
+    "MP4 encode/decode",
+    "Python and Bash syntax"
+  ],
+  "gpu_execution": "not available locally; to be checked on server",
+  "files": {
+    "assets/standard/Isaac/Props/YCB/Axis_Aligned/036_wood_block.usd": "8d4fa24d16ed45451122fe12be24a66de7043a8a3e3be9c0ac58d197c776f525",
+    "assets/standard/Isaac/Props/YCB/Axis_Aligned/Materials/Textures/036_wood_block_COLOR.png": "d8cd6a69ad41c26da2e7608d5aaf8bbf1970fe02933dbe45182d692b1e690990",
+    "case.json": "aadf80011034059f6ffbee67e0400edc9d6b5f57013f36e58ed2c8640096bd8b",
+    "collect_result.py": "dcee627e9e1ed5bc705857cbe1e567fc9582783ab7424a2b227ed2aed090f15b",
+    "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
+    "object.usda": "9970111569a92a02520e504e0adc8d65f78059e3261de4b86d092718809c5510",
+    "oracle.py": "814bafee7385926c8d1a23ec931624b3d9a6c4765e5eaecfd140954472d1e80e",
+    "physical_metrics.py": "8ab341c3916e59c1a6268f5371418725cc39fdf85d27f0e1fa4b61ec20c68a09",
+    "README_RU.md": "07aaf9c4a71307a8a620b3365cac18c178081ded1c0eb1399665d0edaac6ddcb",
+    "request_actions.py": "fd678677cf8d5633bc608aab2e0f04eda8eba57c940bad706d987c82a9de7cf9",
+    "run.sh": "29f1ebe793ec70b4b0c8ab68e2c3585f14ee6906255f5cb42fb73b928743d4ef",
+    "run_batch.py": "a5107bc57d9dbd6077fdefaa334b9818247c2cf68724a4da40a4f705c7a45c00",
+    "run_case.py": "2cf19411c9de76dae72f732de1b1efbc14432d002cca3530738e4d7b72660ed1",
+    "run_server.sh": "f9ca2a7e13f27284d8e1686293621b1fc50d854f16fc27e0394275ab9a49cebf",
+    "trajectories/episode_0007.npz": "aed3014b0158eae7970fe2cd8419f556f6168351215f9afdf899e1e365e3cecf",
+    "trial_scene.py": "fddabb8296b00289523da9c96322884807519ace6543b58f76bd461bbf8e9a67",
+    "video.py": "47a0a1ecad2266289b2eaf8a68cc370012b5710c071ee41c0fd75c283042e113",
+    "wbt_server.py": "9a38431e76308bdd7f75c4d854e0fbe2e27ae7c54fdbf046fa3d63c035a9c423",
+    "zero_shot_contract.py": "f664b825088ec3fd3dbc3e010ccf335ba0fbf2056039deaba3bfa2df08b21e88"
+  }
+}

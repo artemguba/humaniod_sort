@@ -1,0 +1,102 @@
+    from fk import JointFK
+    from features import observation_state
+    import hashlib
+
+    with np.load(scene / 'recording/replay.npz', allow_pickle=False) as replay:
+        replay_times = replay['time_s'].astype(float)
+        replay_q = replay['q_rad'].copy()
+        replay_names = replay['joint_names'].tolist()
+    teacher_indices = [names.index(n) for n in replay_names]
+    fk = JointFK(stage, 'pelvis', physical[links.index('pelvis')])
+    check = fk.solve(names, robot.get_dof_positions()[0])
+    fk_error = max(np.linalg.norm(check[n][:3] - physical[links.index(n), :3])
+                   for n in ('left_hand_base_link', 'right_hand_base_link'))
+    fk_angle_error = max((Rotation.from_quat(check[n][3:]) *
+                          Rotation.from_quat(physical[links.index(n), 3:]).inv()).magnitude()
+                         for n in ('left_hand_base_link', 'right_hand_base_link'))
+    if fk_error > 2e-4 or fk_angle_error > 5e-4:
+        raise RuntimeError(f'FK disagrees with physics: {fk_error} metres, {fk_angle_error} rad')
+    print('FK_VALIDATED max_position_error_m=', fk_error, 'max_angle_error_rad=', fk_angle_error, flush=True)
+
+    end_time = replay_times[-1] if args.end_time is None else min(args.end_time, replay_times[-1])
+    if end_time < 0 or args.hold_seconds < 0:
+        raise ValueError('Capture end and hold duration must be nonnegative')
+    count = int(np.floor((end_time + args.hold_seconds) * 30 + 1e-4)) + 1
+    if args.max_frames is not None:
+        count = min(count, args.max_frames)
+    if count < 60:
+        raise ValueError('Capture must contain at least 60 frames')
+    (out / 'frames').mkdir(exist_ok=True)
+    metadata = {
+        'version': 1, 'complete': False, 'task': 'Grasp the steering wheel with both hands.',
+        'fps': 30, 'image_size': [320, 448], 'source': 'physics replay of recording/replay.npz',
+        'replay_end_s': float(end_time), 'terminal_hold_s': args.hold_seconds,
+        'source_sha256': hashlib.sha256((scene / 'recording/replay.npz').read_bytes()).hexdigest(),
+        'action_source': 'FK of rate-limited expert joint targets; future SE3 relative to measured current EE',
+        'waist_control': True, 'legs_control': False,
+        'camera_placements': camera_placements, 'independent_validation_episodes': 0,
+    }
+    (out / 'metadata.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
+    clock = {'elapsed': 0., 'control_dt': 0., 'error': None}
+    speeds = np.array([.8 if n.startswith(('L_', 'R_')) else
+                       .6 if n == 'waist_yaw_joint' else 1. for n in names])
+
+    def teacher_step(dt):
+        try:
+            clock['elapsed'] += dt
+            clock['control_dt'] += dt
+            if clock['control_dt'] < 1 / 120 - 1e-6:
+                return
+            index = max(0, min(np.searchsorted(replay_times, min(clock['elapsed'], end_time), side='right') - 1,
+                               len(replay_times) - 1))
+            desired = q_target.copy()
+            desired[0, teacher_indices] = replay_q[index]
+            np.clip(desired[0], limits[:, 0], limits[:, 1], out=desired[0])
+            q_target[0] += np.clip(desired[0] - q_target[0],
+                                   -speeds * clock['control_dt'], speeds * clock['control_dt'])
+            robot.set_dof_position_targets(q_target, all_indices)
+            clock['control_dt'] = 0.
+        except Exception:
+            clock['error'] = traceback.format_exc()
+
+    subscription = omni.physx.get_physx_interface().subscribe_physics_step_events(teacher_step)
+    rows = {k: [] for k in ('time_s', 'state', 'joint_positions', 'joint_targets',
+                             'target_left_ee', 'target_right_ee',
+                             'target_left_hand', 'target_right_hand', 'target_waist')}
+    for record_index in range(count):
+        deadline = record_index / 30
+        if record_index:
+            timeline.play()
+            while app.is_running() and clock['elapsed'] < deadline - 1e-6:
+                app.update()
+                if clock['error']:
+                    raise RuntimeError(clock['error'])
+            timeline.pause()
+        if not app.is_running():
+            raise RuntimeError('Capture interrupted')
+        if abs(clock['elapsed'] - deadline) > 2e-4:
+            raise RuntimeError(f'Capture clock is not 30 Hz: actual={clock["elapsed"]} target={deadline}')
+        obs = sample(f'frames/{record_index:06d}')
+        # Recompute command poses from expert targets, never from predicted WLA actions.
+        command_poses = fk.solve(names, q_target[0])
+        base_pose = command_poses['pelvis']
+        rows['time_s'].append(clock['elapsed'])
+        rows['state'].append(observation_state(obs))
+        rows['joint_positions'].append(robot.get_dof_positions()[0].copy())
+        rows['joint_targets'].append(q_target[0].copy())
+        for side in ('left', 'right'):
+            rows['target_' + side + '_ee'].append(
+                ee_in_base(base_pose, command_poses[side + '_hand_base_link']))
+            rows['target_' + side + '_hand'].append(hand_state(q_target[0], limits, fingers[side]))
+        rows['target_waist'].append(np.array([q_target[0, names.index(n)]
+                                             for n in lower_names[-3:]], np.float32))
+        if record_index % 60 == 0 or record_index == count - 1:
+            print(f'TEACHER_CAPTURE frame={record_index+1}/{count} sim_s={clock["elapsed"]:.3f}', flush=True)
+    arrays = {k: np.asarray(v) for k, v in rows.items()}
+    np.savez_compressed(out / 'samples.npz', joint_names=np.asarray(names), **arrays)
+    metadata.update(complete=True, frames=count, duration_s=float(arrays['time_s'][-1]))
+    (out / 'metadata.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
+    print('TEACHER_CAPTURE_COMPLETE', out, flush=True)
+finally:
+    subscription = None
+    app.close()

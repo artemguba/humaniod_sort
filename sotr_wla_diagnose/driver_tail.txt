@@ -1,0 +1,124 @@
+    from oracle import teacher_actions, pose_error, advance_joint_teacher
+    import hashlib
+    data_dir = root / 'datasets/wheel_v1'
+    dataset_metadata = json.loads((data_dir / 'metadata.json').read_text())
+    if not dataset_metadata.get('complete'):
+        raise ValueError('Teacher dataset is incomplete')
+    with np.load(data_dir / 'samples.npz', allow_pickle=False) as f:
+        teacher = {k: f[k].copy() for k in f.files}
+    if teacher['joint_names'].tolist() != names:
+        raise ValueError('Teacher and live articulation DOF order differ')
+    with np.load(scene / 'recording/replay.npz', allow_pickle=False) as f:
+        replay_times = f['time_s'].astype(float)
+        replay_q = f['q_rad'].copy()
+        teacher_indices = [names.index(n) for n in f['joint_names'].tolist()]
+    end_time = float(dataset_metadata['replay_end_s'])
+    expected_duration = (len(teacher['time_s']) - 1) / 30
+    number_of_chunks = int(np.ceil((len(teacher['time_s']) - 1) / args.chunk_steps))
+    if number_of_chunks > 1000:
+        raise ValueError('Teacher dataset exceeds diagnostic duration limit')
+    joint_clock = {'elapsed': 0., 'control_dt': 0.}
+    joint_speeds = np.array([.8 if n.startswith(('L_', 'R_')) else
+                            .6 if n == 'waist_yaw_joint' else 1. for n in names])
+
+    def diagnostic_step(dt):
+        if not state['active'] or state['error']:
+            return
+        if args.mode == 'ee':
+            control_step(dt)
+            return
+        try:
+            state['elapsed'] += dt
+            updated = advance_joint_teacher(joint_clock, dt, q_target, replay_times, replay_q,
+                                             teacher_indices, limits, joint_speeds, end_time)
+            if updated:
+                robot.set_dof_position_targets(q_target, all_indices)
+        except Exception:
+            state['error'] = traceback.format_exc()
+
+    subscription = omni.physx.get_physx_interface().subscribe_physics_step_events(diagnostic_step)
+    history = []
+    total_elapsed = 0.
+    report = {'version': 1, 'mode': args.mode, 'policy_used': False, 'complete': False,
+              'source': 'recorded expert only', 'chunk_steps': args.chunk_steps,
+              'expected_duration_s': expected_duration, 'expected_chunks': number_of_chunks,
+              'dataset_sha256': hashlib.sha256((data_dir / 'samples.npz').read_bytes()).hexdigest(),
+              'controller_copy_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              'camera_failures_recorded_without_abort': True}
+    (out / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    (out / 'manifest.json').write_text(json.dumps({'joint_names': names, 'limits_rad': limits.tolist(),
+                                                'camera_placements': camera_placements}, indent=2), encoding='utf-8')
+    for chunk in range(number_of_chunks):
+        obs = sample(f'{chunk:03d}')
+        teacher_index = min(round(total_elapsed * 30), len(teacher['time_s']) - 1)
+        active_actions = teacher_actions(teacher, teacher_index)
+        anchors = {side: obs[f'observation.state.{side}_ee_6d'] for side in ('left', 'right')}
+        q_before = robot.get_dof_positions()[0].copy()
+        state.update(active=True, elapsed=0., control_dt=0., error=None)
+        duration = min(args.chunk_steps / 30, expected_duration - total_elapsed)
+        timeline.play()
+        while app.is_running() and state['elapsed'] < duration - 1e-7:
+            app.update()
+            if state['error']:
+                raise RuntimeError(state['error'])
+        state['active'] = False
+        timeline.pause()
+        if not app.is_running():
+            raise RuntimeError('Diagnostic window closed before completion')
+        total_elapsed += state['elapsed']
+        target_index = min(round(total_elapsed * 30), len(teacher['time_s']) - 1)
+        q_after = robot.get_dof_positions()[0].copy()
+        physical = transforms()
+        base = physical[links.index('pelvis')]
+        entry = {'chunk': chunk, 'sim_s': total_elapsed, 'teacher_index': target_index,
+                 'joint_tracking_error_rad': float(np.max(abs(q_after - q_target[0]))),
+                 'teacher_joint_target_error_rad': float(np.max(abs(q_target[0] - teacher['joint_targets'][target_index]))),
+                 'held_target_error_rad': float(np.max(abs(q_target[0, ~movable] - q_hold[~movable])))}
+        # In joint mode the original demonstration moves the waist, as in EE mode.
+        for side in ('left', 'right'):
+            current_ee = ee_in_base(base, physical[ee_indices[side]])
+            entry[side + '_ee'] = pose_error(current_ee, teacher['target_' + side + '_ee'][target_index])
+            point = min(int(state['elapsed'] * 30), 29)
+            raw_goal = active_actions[f'action.{side}_ee_rpy'][0, point]
+            bounded_position, bounded_rotation = bounded_ee_target(raw_goal, anchors[side])
+            bounded_ee = np.r_[bounded_position, bounded_rotation[:, 0], bounded_rotation[:, 1]]
+            entry[side + '_bounded_ee'] = pose_error(current_ee, bounded_ee)
+            entry[side + '_goal_clipped_mm'] = float(np.linalg.norm(raw_goal[:3] - bounded_position) * 1000)
+            entry[side + '_hand_error_native'] = float(np.max(abs(
+                hand_state(q_after, limits, fingers[side]) - teacher['target_' + side + '_hand'][target_index])))
+        arm_indices = np.concatenate(list(arms.values()))
+        margin = np.minimum(q_after[arm_indices] - limits[arm_indices, 0],
+                            limits[arm_indices, 1] - q_after[arm_indices])
+        entry['arm_limits_near'] = [names[arm_indices[i]] for i in np.where(margin < .02)[0]]
+        if not np.isfinite(q_after).all():
+            raise RuntimeError('Non-finite diagnostic state')
+        history.append(entry)
+        np.savez_compressed(out / f'{chunk:03d}_state.npz', before=q_before, after=q_after,
+                            target=q_target[0], teacher_target=teacher['joint_targets'][target_index])
+        (out / 'history.json').write_text(json.dumps(history, indent=2), encoding='utf-8')
+        if chunk % 12 == 0 or chunk == number_of_chunks - 1:
+            print('ORACLE_PROGRESS', args.mode, entry, flush=True)
+    sample('final')
+    if abs(total_elapsed - expected_duration) > .02:
+        raise RuntimeError('Diagnostic duration mismatch')
+    report.update(complete=True, actual_duration_s=total_elapsed, chunks=len(history),
+                  black_frames=black_frames)
+    for side in ('left', 'right'):
+        positions = [x[side + '_ee']['position_mm'] for x in history]
+        angles = [x[side + '_ee']['rotation_deg'] for x in history]
+        report[side + '_tracking'] = {
+            'position_median_mm': float(np.median(positions)),
+            'position_p95_mm': float(np.percentile(positions, 95)),
+            'position_max_mm': float(np.max(positions)),
+            'rotation_median_deg': float(np.median(angles)),
+            'rotation_p95_deg': float(np.percentile(angles, 95))}
+    (out / 'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    print('ORACLE_COMPLETE', args.mode, out, flush=True)
+except Exception:
+    diagnostic_error = traceback.format_exc()
+    print('ORACLE_FAILED\n' + diagnostic_error, flush=True)
+    (out / 'diagnostic_error.txt').write_text(diagnostic_error, encoding='utf-8')
+    raise
+finally:
+    subscription = None
+    app.close()

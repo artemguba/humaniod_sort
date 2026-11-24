@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "purpose": "diagnose replay vs EE execution vs teacher-forced WLA prediction",
+  "policy_controls_robot": false,
+  "modes": [
+    "joint expert replay",
+    "EE expert replay through unchanged IK",
+    "optional WLA predictions on teacher observations, no actuation"
+  ],
+  "modifies_original_files": false,
+  "external_camera": [
+    1280,
+    720
+  ],
+  "expert_duration_seconds": 34,
+  "tests_passed": [
+    "all Python and Bash syntax",
+    "generated controller uses unchanged IK; original controller preserved",
+    "no Popen or predict_action calls in simulation runtime",
+    "joint teacher matches successful original replay for 8160 physics steps",
+    "EE/Euler and finger/waist channel mapping including terminal hold",
+    "pose error telemetry",
+    "real Unitree websocket/msgpack teacher-fit client and RGB/BGR/state fidelity",
+    "missing model server recorded as skipped",
+    "compact diagnostic ZIP integrity and full expert low-dimensional data included"
+  ],
+  "pending_server_checks": [
+    "GPU execution of expert tests",
+    "external camera rendering",
+    "teacher and EE grasp outcomes",
+    "full-model teacher-forced prediction errors"
+  ],
+  "files": {
+    "check_policy_fit.py": "bffb86d40793e247ed486eb9965b3e04a032ae386a9aaf39690a22d58bf94bfd",
+    "collect_result.py": "3af7f8fa2a998e9192a6c14fc7d4130a1ecfabc3ba0d91aa99830492836d5e35",
+    "driver_tail.txt": "6508e85f675cc8e7d8266da50154932496aa383831716a8b22e9f122b178fc49",
+    "make_runtime.py": "a69a8088a672cd6508e25791dd1cfbbe360e7ed28a11451b0a6a462f6fd7bdc3",
+    "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
+    "monitor_setup.txt": "b5162d6f26d1767267ecabd2e358930b99a5ce8f345153382c5f7f86de1cb65f",
+    "oracle.py": "814bafee7385926c8d1a23ec931624b3d9a6c4765e5eaecfd140954472d1e80e",
+    "oracle_runtime.py": "1e560311949bb03bea97f3a9e024ace8e923a8f19002b1360854cc8640b3eb79",
+    "README_RU.md": "fd6ae019a6fca906b3ecc82ffa574d69bdaf8515264598bd4260046e117d94da",
+    "run_diagnose.sh": "e270e2d16b38dc63932e8d583ae2ebc62ed6eb128cd23d2bf0480eb8c1e93ca1"
+  }
+}

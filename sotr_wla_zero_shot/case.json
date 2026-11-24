@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "object": "036_wood_block",
+  "source_episode": "episode_0007",
+  "source_archive": "scene_and_example_trajectory-20261103T174421Z-1-001.zip",
+  "source_files": [
+    {
+      "path": "assets/standard/Isaac/Props/YCB/Axis_Aligned/036_wood_block.usd",
+      "bytes": 462608,
+      "sha256": "8d4fa24d16ed45451122fe12be24a66de7043a8a3e3be9c0ac58d197c776f525"
+    },
+    {
+      "path": "assets/standard/Isaac/Props/YCB/Axis_Aligned/Materials/Textures/036_wood_block_COLOR.png",
+      "bytes": 14005254,
+      "sha256": "d8cd6a69ad41c26da2e7608d5aaf8bbf1970fe02933dbe45182d692b1e690990"
+    },
+    {
+      "path": "trajectories/episode_0007.npz",
+      "bytes": 145392,
+      "sha256": "aed3014b0158eae7970fe2cd8419f556f6168351215f9afdf899e1e365e3cecf"
+    }
+  ],
+  "recording": "trajectories/episode_0007.npz",
+  "instruction": "Pick up the wooden block and place it inside the green marked target area. Release the block.",
+  "initial_object_position": [
+    1.3752840834465008,
+    0.30973805245208624,
+    1.0153903903352381
+  ],
+  "policy_receives_recorded_actions": false,
+  "initial_robot_pose_from_recording": true,
+  "object_initial_pose_recorded": false,
+  "object_initial_pose_source": "original catalog placement; replay must be checked",
+  "target_source": "stable final object position of the physically replayed expert",
+  "execution_limits": {
+    "max_ee_translation_per_request_m": 0.035,
+    "max_ee_rotation_per_request_rad": 0.25,
+    "arm_rate_rad_s": 1.0,
+    "finger_rate_rad_s": 0.8,
+    "waist_rate_rad_s": 0.6
+  },
+  "manual_grasp_and_release_review_required": true
+}

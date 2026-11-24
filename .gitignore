@@ -1,0 +1,54 @@
+# Server state and external dependencies
+/envs/
+/cache/
+/models/
+/datasets/
+/runs/
+/logs/
+/runtime/
+/tmp/
+/backups/
+/scene_and_example_trajectory/
+/unifolm-wla/
+/Archive_from_PC/
+/tools/uv/
+
+# Local work and generated deliverables
+/work/
+/deliverables/
+/output/
+/sources/
+**/__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime assets, datasets, models and recordings
+*.zip
+*.tar
+*.tar.gz
+*.npz
+*.npy
+*.parquet
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.usd
+*.usdc
+*.usdz
+*.png
+*.jpg
+*.jpeg
+*.mp4
+*.avi
+*.webm

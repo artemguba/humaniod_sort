@@ -1,0 +1,27 @@
+    validation_dataset = MultiWheelDataset(data_path, stats, split='validation')
+
+    def fit_metrics(step):
+        model.eval()
+        norm = stats['UnifoLM_WBT']['action']
+        scale = np.asarray(norm['scale'], np.float32)
+        for split, evaluation in [('training', dataset), ('heldout', validation_dataset)]:
+            torch.manual_seed(123)
+            squared, ee_mm = [], []
+            for index in np.linspace(0, len(evaluation)-1, 8, dtype=int):
+                example = evaluation[int(index)]
+                with torch.inference_mode():
+                    predicted = model.predict_action(examples=[example])['normalized_actions'][0]
+                error = predicted - example['action']
+                squared.append(float(np.mean(error[:, action_mask()] ** 2)))
+                for side in ('left', 'right'):
+                    xyz = ACTION[side + '_ee'].start
+                    ee_mm.append(float(np.mean(np.linalg.norm(error[:, xyz:xyz+3] * scale[xyz:xyz+3], axis=-1)) * 1000))
+            metric = {'steps': step, 'split': split, 'normalized_mse': float(np.mean(squared)),
+                      'mean_ee_position_error_mm': float(np.mean(ee_mm)),
+                      'new_disturbance_seed': split == 'heldout', 'independent_task_demonstration': False}
+            if not np.isfinite(metric['normalized_mse']) or not np.isfinite(metric['mean_ee_position_error_mm']):
+                raise RuntimeError('Non-finite fit prediction')
+            with (output / f'{split}_fit.jsonl').open('a') as stream:
+                stream.write(json.dumps(metric) + '\n')
+            print('RECOVERY_FIT', metric, flush=True)
+        train_mode()

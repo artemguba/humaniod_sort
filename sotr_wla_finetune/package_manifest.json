@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "root": "/mnt/data/home/guba_av/sotr_humanoid",
+  "repository_commit": "0a1aa87be8f775c7883fcd27216e3666ac18a8c5",
+  "base_model_revision": "dedc0612c4a921446db3a8cb0864bb7f7433329e",
+  "training": "single-GPU PyTorch BC; official WLA forward/loss and PEFT DiT attention LoRA",
+  "trainable": "DiT LoRA rank16 only",
+  "preserves_original_weights": true,
+  "dataset": "sim replay 0..32s plus 2s hold; 3 RGB cameras at 30Hz",
+  "training_episodes": 1,
+  "independent_validation_episodes": 0,
+  "tests_passed": [
+    "Python and all five Bash scripts syntax",
+    "official state/action slot compatibility; 27 action, 51 state dimensions",
+    "USD FK matches uploaded measured EE poses within 2e-6",
+    "100 random SE3 relative/absolute label roundtrips",
+    "PNG loader, normalization and masking",
+    "live BGR wire observations exactly match RGB training PNGs",
+    "teacher commands match original replay for 8160 physics steps including terminal hold",
+    "train/inference image and prompt alignment",
+    "PEFT 0.21 CPU backward with decreasing loss and frozen base",
+    "safetensors adapter load reproduces tiny-model predictions",
+    "mismatched base statistics rejected",
+    "runtime-copy generation",
+    "compact result ZIP integrity"
+  ],
+  "server_verification_pending": [
+    "new dataset GPU render",
+    "full WLA GPU backward and memory usage",
+    "closed-loop grasp with the fine-tuned adapter"
+  ],
+  "files": {
+    "capture_tail.txt": "7337743cf4d5eebbb445809a2b62c8d43d950157fd6433abc0353b48644877fb",
+    "capture_teacher.py": "21ec37d00c54e3734abf01e932ba62198185a1174591a21e46b054c3bb23fa13",
+    "collect_result.py": "bf89a3165639a1eb74a288ccc62d64b5b979a3606380389cb4a61638dae2ad7b",
+    "controller_finetuned.py": "1dc4481e30e3994df41fa19e464d9f2d2aff47216e897530abf04353452ff8ec",
+    "dataset.py": "70b45e050921c3ca5c6f86a152db30722149ab959e394f16c9063a1c7e510c62",
+    "env.sh": "eec98029acc9b14de43dce0c0297051ac260d19b848cfa341d6ce5f44bbc0eba",
+    "features.py": "27045d5eb3a9273c1f9bebf04ee795e3b533b5c3ca6fcbe3f88a122acec16981",
+    "fk.py": "c839855a5b5e19be4632a0f924ef8b6aa1e20ef16d6b7b68abb1bd597d9b6b22",
+    "lora_utils.py": "d0e76311bb227bb394257e85f9c91d01d54c9efb2248a372d6e7cffd27158a08",
+    "make_runtime.py": "667ef4bd1aceff6a850c55263a26216346851d00e0e5b21ecc1d942b37d7677d",
+    "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
+    "prepare_data.sh": "c93e5624080997dbbfb07ed07e6e9d27763d377c246596ede2fce2ecc7bfc5b0",
+    "README_RU.md": "2587baa3a55adcf23ab73d9c5ce418cad1e71008efac0c9c62fc7ea7989da9a8",
+    "request_actions.py": "4d6466b0e3f3d925591707976fc5afb0ed4fc61cc74abae98f07ae87be622887",
+    "run_eval.sh": "5687196c718c87b04bc9546cce4fac3544ecdcf917308a47e8356b46bdf800ba",
+    "run_tuned_server.sh": "d50cdc230603fc4265ef184f9e7a261ebff1aeff4bb9137470a7864ebcddcc61",
+    "train.py": "d7242414dd6a1afb73b9bfe3e31a76df2aa1928588adda5f7ec6242c7191f3db",
+    "train.sh": "152e4f82665673a9196cd465d4552a98510c47dce943e94ce797130d15aa0b6f",
+    "wbt_server_finetuned.py": "c99edace5495550b8e2fd4189956d064de0b0f2e5647eed0b8dee0084c2442a3"
+  }
+}

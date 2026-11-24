@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "mode": "bounded fixed-base Isaac Sim G1 Inspire control",
+  "only_simulation": true,
+  "controls": [
+    "left_arm",
+    "right_arm",
+    "left_inspire",
+    "right_inspire"
+  ],
+  "holds_initial_targets": [
+    "legs",
+    "waist"
+  ],
+  "hand_order": [
+    "thumb_bend",
+    "thumb_rotation",
+    "index",
+    "middle",
+    "ring",
+    "pinky"
+  ],
+  "hand_convention": "native Inspire: 1 open, 0 closed; convert using actual USD DOF limits",
+  "inference_pauses_simulation_time": true,
+  "calibrated_camera_extrinsics": false,
+  "max_ee_translation_per_request_m": 0.035,
+  "max_ee_rotation_per_request_rad": 0.25,
+  "arm_target_rate_rad_s": 0.5,
+  "finger_target_rate_rad_s": 0.6,
+  "tests_passed": [
+    "native hands roundtrip on uploaded real joint state",
+    "open/closed limits",
+    "pose translation/rotation bounds",
+    "damped IK with full-rank and singular Jacobians",
+    "WBT state/action masks and six-channel outputs",
+    "real websocket/msgpack roundtrip",
+    "old Dex1 endpoint rejection",
+    "nonfinite predictions rejection",
+    "Python and Bash syntax",
+    "FK reproduces uploaded EE poses within 5e-7",
+    "new wrist eyes outside every robot body bound at captured pose"
+  ],
+  "not_yet_verified": [
+    "new GPU rendering on server",
+    "closed-loop GPU execution",
+    "steering-wheel grasp success"
+  ],
+  "files": {
+    "controller.py": "08924743c95056fb42f817c60271bf58fcd16e9db1bc2f15fd6d5521fb32ef46",
+    "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
+    "request_actions.py": "79dcf238da558a03bb8c8b147f7821b32fbf77e8c7236bbefcafa4d4dd815b90",
+    "run_controller.sh": "246a98ee75d044b9903808a2b9def9b2a34a3ebf241fcd0422a54b9b4204a5ef",
+    "run_wbt_server.sh": "203442088ad4b3249a662dda9406a9ea06cdd54ca4543b7403e9bdc36f2b4e44",
+    "wbt_server.py": "7b489fe92e0b1b3d17bb0834299cdfb287332c5992be60919146fca43871c59a"
+  }
+}

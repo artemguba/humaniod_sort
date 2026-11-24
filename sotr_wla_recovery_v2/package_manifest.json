@@ -1,0 +1,85 @@
+{
+  "version": "2.1",
+  "purpose": "noisy-expert recovery rollouts and warm-start LoRA training",
+  "source_demonstrations": 1,
+  "candidate_rollouts": [
+    {
+      "seed": 11,
+      "amplitude_rad": 0.03,
+      "split": "train"
+    },
+    {
+      "seed": 22,
+      "amplitude_rad": 0.06,
+      "split": "train"
+    },
+    {
+      "seed": 33,
+      "amplitude_rad": 0.09,
+      "split": "train"
+    },
+    {
+      "seed": 44,
+      "amplitude_rad": 0.06,
+      "split": "heldout"
+    }
+  ],
+  "training_includes_original_clean_rollout": true,
+  "labels": "unchanged expert targets; state/images from actual perturbed simulation",
+  "camera_rig": "same nominal initial pose, fixed attachments; checked against v1",
+  "new_rollouts_grasp_success": "pending server render and visual review",
+  "does_not_modify_v1": true,
+  "tests_passed": [
+    "all Python and four Bash scripts syntax",
+    "runtime generation and v1 file hash preservation",
+    "each of four perturbations tested over all 8160 physics steps",
+    "expert command labels bit-identical to original capture",
+    "joint position and speed bounds",
+    "only fourteen arm commands perturbed",
+    "perturbation amplitude and smooth fade; final target equals expert",
+    "whole-rollout train/validation split; no cross-episode action windows",
+    "LoRA warm-start retains predictions and trainable flags; further gradient step reduces loss",
+    "recovery preview ZIP integrity and physical low-dimensional data",
+    "real failed seed22 RGB frames pass expert collection and receive an occlusion mark",
+    "all-camera blackout and malformed image guards retained",
+    "policy camera guard unchanged",
+    "filtered observation starts preserve consecutive 30 Hz future action labels",
+    "camera-quality metadata validation and legacy completed seed11 compatibility",
+    "occluded-frame evidence included in diagnostic ZIP",
+    "Bash resumption script syntax"
+  ],
+  "pending_server_checks": [
+    "continued GPU recovery capture past frame202",
+    "final grasps of seed22, seed33, seed44",
+    "v2 full GPU training and autonomous grasp"
+  ],
+  "files": {
+    "camera_quality.py": "6c21b638b31b758502840a3808e0e073646b857ccae3bd3423751fc7d6d8b2c5",
+    "capture_recovery.py": "7a329ecdfc6a873e402317993a1b143f2eac5c723fd8aebe0f8c640b41d4e5ac",
+    "collect_data.sh": "e8f9c8bc770ac91a6008c2ee22664c1e0c5e6db4dd7f4c7afa9a3bb284788b4b",
+    "collect_result.py": "f70f2a40f69ba083c1597d90f454cbe8dfb02874f94cea7231c45c9bc1ccab44",
+    "controller.py": "23f7267202fe6dc342df2ba76211f3aff37c94c0dfab9db0c52647b326159c2f",
+    "dataset.py": "38e04dd0116499f8e55b43ce9e1c218b5d9320e31f140d1c819e11912991d5be",
+    "features.py": "27045d5eb3a9273c1f9bebf04ee795e3b533b5c3ca6fcbe3f88a122acec16981",
+    "fit_metrics.txt": "90e9c00aadb38318b901f964620b1fa49a124cacabed02e57b3137023d2bf1bd",
+    "fk.py": "c839855a5b5e19be4632a0f924ef8b6aa1e20ef16d6b7b68abb1bd597d9b6b22",
+    "lora_utils.py": "d17eb35e78284c9ed884f8789d44df06939fa5be92218abdc06e5a55ba5a7a6d",
+    "make_runtime.py": "ec61f9d9ad62d593bcb9c54552edeb0f20032fb5304d2ecc5e713e1c737b0dc8",
+    "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
+    "monitor_setup.txt": "b5162d6f26d1767267ecabd2e358930b99a5ce8f345153382c5f7f86de1cb65f",
+    "multi_dataset.py": "0ffe3e39c56710eb1224bc15913239cd59454f38268ba9886768d77a0cdb68c8",
+    "perturbation.py": "881f6bf7749772a65555b758ad00120a5e59301023d63569e3a8f01e3b2809c7",
+    "README_RU.md": "5557afc7b09e0dac5df0612d09d35fb1dac39144fc470384c074522f7db755ba",
+    "request_actions.py": "6e26e00b98ee2d327aa499697b99b3ee597b3ce83c2a770ede8f4d96b648df7d",
+    "run_eval.sh": "32abd7a67621a90e366ce21bbef5f9a97b08cd0576e7402491f74364e5eaae1b",
+    "run_server.sh": "e3c36356cdef01206b7ff6cd9e4b805061b5dbb34197b52ef68275e3d488017c",
+    "train.sh": "755df365f1e884e25e8078ad82d949a6aa1e7efac38387ed6b2ce3ff48346cab",
+    "train_multi.py": "113fef473822d6f73d05cdb7247f285f4c56c2bd44375210c7cc0761a667ada4",
+    "warmstart.py": "12f454d9c1855d00551e167c1eb1c04abcb4566319d624161641e12a63be77f1",
+    "wbt_server.py": "c99edace5495550b8e2fd4189956d064de0b0f2e5647eed0b8dee0084c2442a3",
+    "write_manifest.py": "2d699aefd681f94732195fbdebcd12d38b658b83789cbfcd3a039f6a2f5fb5f4"
+  },
+  "fix": "expert capture records individual camera occlusion; training excludes only occluded observation starts, retaining original action time axis",
+  "data_reuse": "completed seed11 is reused; incomplete episodes are archived before recapture",
+  "policy_guard": "unchanged: any policy camera above 85 percent black stops autonomous control"
+}
