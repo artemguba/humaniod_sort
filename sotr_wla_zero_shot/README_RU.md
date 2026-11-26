@@ -7,6 +7,20 @@ playlist.json, 036_wood_block, trajectories/episode_0007.npz, 1320 кадров,
 
 Перед запуском остановить предыдущие WLA/Isaac Sim и обучение.
 
+После исправления выноса камер сначала требуется проверка отрисовки без WLA:
+
+```bash
+SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
+bash "$SOTR_ROOT/sotr_wla_geometry_check/run.sh" --gpu 1 --compare-compact \
+  --run "$SOTR_ROOT/logs/wla_zero_shot_wood_20261124_211047_134009"
+```
+
+Нужен результат `COMPACT_CAMERA_CHECK_PASS`. Драйвер WLA проверяет наличие
+такого отчёта и совпадение его подписи с текущим кодом размещения и задачей.
+При изменении кода или задачи требуется новая проверка. На сохранённых
+позах сравниваются старые камеры и компактные варианты. Камеры остаются
+жёстко закреплены на звеньях; защита при чёрном кадре сохраняется.
+
 ```bash
 SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
 SOTR_INFERENCE_GPU=0 bash "$SOTR_ROOT/sotr_wla_zero_shot/run.sh" --trials 5 --duration 60

@@ -82,6 +82,11 @@ def main():
                              text=True, capture_output=True, check=True)
         if int(gpu.stdout.strip()) < 18000:
             raise RuntimeError('Inference GPU has less than 18000 MiB free. Stop the previous WLA server/training first.')
+        from camera_rig import require_render_check,rig_signature
+        render_check = require_render_check(root)
+        report['camera_render_check'] = str(render_check)
+        report['camera_rig_signature'] = rig_signature()
+        print('COMPACT_CAMERA_RENDER_CHECK_CONFIRMED',render_check,flush=True)
 
         def simulation(mode, directory, reference=None):
             command = [str(sim_python), '-u', str(package / 'run_case.py'), '--root', str(root),

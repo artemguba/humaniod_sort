@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "camera placement and EE frame diagnostic",
   "model_loading": false,
   "training": false,
@@ -19,17 +19,20 @@
     "Python/Bash syntax"
   ],
   "server_checks_remaining": [
-    "live PhysX frames",
-    "live IK displacements",
-    "RTX camera images and self-occlusion"
+    "compact wrist camera render regression"
   ],
   "files": {
     "fk.py": "c839855a5b5e19be4632a0f924ef8b6aa1e20ef16d6b7b68abb1bd597d9b6b22",
-    "frame_check.py": "87f4ee9e7e228605a3cfba35df1e373ab5e74a2c544654076a5d4e65aab80fb0",
-    "launch.py": "bd8b57d9d6f61931e50d17812105a7fe985e4a5dd2e950b46e7bddfb1615cbc9",
+    "frame_check.py": "345960022320ac8e0134462dd56a1d8322f6db6433388eeda9e64fcf22ae791b",
+    "launch.py": "ed4d04f5cbc253a9ec67e248878c25e4f7093d1e4bd249359be0e0f49835d8ea",
     "math_utils.py": "c36ca2d7f4667c4956f08ae2a8c4205d3ad14ffebbcf5cd9dbcb18cc28968427",
     "probe_math.py": "903533622debdbe54a9eea8a599f184d8ae3aefa3cbb38fe6f0b976b178fbff7",
-    "README_RU.md": "38ba06502dc7c9ac405e30632981b6aef001da76363315712921e2812b3a71c7",
+    "README_RU.md": "0d642102c2b506fdef00b80fda677a5637727447a8d98457beeabbdc28813d6c",
     "run.sh": "5ce88212cbc01fe1387111c817f013a127e7bbba5a43cc0d089a75cc314165dc"
-  }
+  },
+  "server_checks_completed": [
+    "PhysX vs USD FK",
+    "six physical base-axis IK displacements",
+    "legacy camera self-occlusion by robot"
+  ]
 }

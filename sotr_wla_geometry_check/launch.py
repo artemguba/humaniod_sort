@@ -15,6 +15,7 @@ def main():
     parser.add_argument('--run', type=Path)
     parser.add_argument('--gpu', type=int, default=1)
     parser.add_argument('--gui', action='store_true')
+    parser.add_argument('--compare-compact', action='store_true')
     args = parser.parse_args()
     root = args.root.resolve()
     package = Path(__file__).resolve().parent
@@ -48,6 +49,8 @@ def main():
                    '--root', str(root), '--source', str(source), '--output', str(output), '--gpu', str(args.gpu)]
         if args.gui:
             command.append('--gui')
+        if args.compare_compact:
+            command.append('--compare-compact')
         print('GEOMETRY_CHECK_SOURCE', source, flush=True)
         with (output / 'check.log').open('w') as log:
             child = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

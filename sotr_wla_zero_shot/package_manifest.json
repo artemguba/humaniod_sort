@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "object": "036_wood_block",
   "source_episode": "episode_0007",
   "mode": "published base weights, no LoRA, no training",
@@ -26,16 +26,17 @@
     "object.usda": "9970111569a92a02520e504e0adc8d65f78059e3261de4b86d092718809c5510",
     "oracle.py": "814bafee7385926c8d1a23ec931624b3d9a6c4765e5eaecfd140954472d1e80e",
     "physical_metrics.py": "8ab341c3916e59c1a6268f5371418725cc39fdf85d27f0e1fa4b61ec20c68a09",
-    "README_RU.md": "07aaf9c4a71307a8a620b3365cac18c178081ded1c0eb1399665d0edaac6ddcb",
+    "README_RU.md": "fef6d092138befe6fc7df924e03b0c6f321ff229b13c0e61fc77e203259e1673",
     "request_actions.py": "fd678677cf8d5633bc608aab2e0f04eda8eba57c940bad706d987c82a9de7cf9",
     "run.sh": "29f1ebe793ec70b4b0c8ab68e2c3585f14ee6906255f5cb42fb73b928743d4ef",
-    "run_batch.py": "a5107bc57d9dbd6077fdefaa334b9818247c2cf68724a4da40a4f705c7a45c00",
-    "run_case.py": "2cf19411c9de76dae72f732de1b1efbc14432d002cca3530738e4d7b72660ed1",
+    "run_batch.py": "cd98777a6f0d84dbb7ab8a154a6aee47c55e9376964c5e16ac6356d655cacc8a",
+    "run_case.py": "c0e980467a028b046076a53e9c6f828d71de6001f14059938452839f01db9484",
     "run_server.sh": "f9ca2a7e13f27284d8e1686293621b1fc50d854f16fc27e0394275ab9a49cebf",
     "trajectories/episode_0007.npz": "aed3014b0158eae7970fe2cd8419f556f6168351215f9afdf899e1e365e3cecf",
     "trial_scene.py": "fddabb8296b00289523da9c96322884807519ace6543b58f76bd461bbf8e9a67",
     "video.py": "47a0a1ecad2266289b2eaf8a68cc370012b5710c071ee41c0fd75c283042e113",
     "wbt_server.py": "9a38431e76308bdd7f75c4d854e0fbe2e27ae7c54fdbf046fa3d63c035a9c423",
-    "zero_shot_contract.py": "f664b825088ec3fd3dbc3e010ccf335ba0fbf2056039deaba3bfa2df08b21e88"
+    "zero_shot_contract.py": "f664b825088ec3fd3dbc3e010ccf335ba0fbf2056039deaba3bfa2df08b21e88",
+    "camera_rig.py": "76e7e5f5de9640302e8a783d6f840858c0c84d48c41832c131134b11b5460469"
   }
 }

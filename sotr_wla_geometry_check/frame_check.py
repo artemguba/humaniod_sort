@@ -18,10 +18,12 @@ parser.add_argument('--source', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--gpu', type=int, default=1)
 parser.add_argument('--gui', action='store_true')
+parser.add_argument('--compare-compact', action='store_true')
 args = parser.parse_args()
 root, source, out = args.root.resolve(), args.source.resolve(), args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
 report = {'complete': False, 'model_loaded': False, 'training': False,
+          'compact_comparison_requested':args.compare_compact,
           'source_run': str(source), 'simulation_gpu': args.gpu,
           'hardware_camera_and_TCP_calibration': 'not supplied; factory correspondence is not established',
           'axes': {'robot_base': 'x forward, y left, z up',
@@ -228,10 +230,28 @@ try:
     mesh_visibility = [(p, p.GetAttribute('visibility').Get() or 'inherited') for p in stage.Traverse()
                        if str(p.GetPath()).startswith('/World/Robot/') and p.IsA(UsdGeom.Gprim)]
     cameras = []
-    for item in camera_metadata:
+    render_camera_metadata = list(camera_metadata)
+    if args.compare_compact:
+        from camera_rig import compact_wrist_eye,rig_signature,RIG_ID
+        current_case = json.loads((root/'sotr_wla_zero_shot/case.json').read_text())
+        for key in ['object','recording','initial_object_position']:
+            if current_case[key] != case[key]:
+                raise ValueError('Recorded scene differs from current camera case: '+key)
+        for item in camera_metadata:
+            if item['camera'] not in ['cam_left_wrist','cam_right_wrist']:
+                continue
+            eye,placement = compact_wrist_eye(pose_matrix(initial_poses[item['mount']]),
+                                               case['initial_object_position'],bounds[item['mount']])
+            corrected = dict(item,camera=item['camera']+'_compact',
+                             source_camera=item['camera'],initial_eye_world=eye.tolist(),
+                             initial_look_at_world=case['initial_object_position'],
+                             calibrated=False,placement=placement)
+            render_camera_metadata.append(corrected)
+        report['compact_rig_signature'] = rig_signature()
+    for item in render_camera_metadata:
         mount = item['mount']
         local = relative_camera(initial_poses[mount], item)
-        path = '/World/Robot/'+mount+'/GeometryCheckCamera'
+        path = '/World/Robot/'+mount+'/GeometryCheck_'+item['camera']
         camera = UsdGeom.Camera.Define(stage,path)
         camera.CreateFocalLengthAttr(float(item['focal_length_mm']))
         camera.CreateHorizontalApertureAttr(36.)
@@ -242,6 +262,7 @@ try:
         annotator = rep.AnnotatorRegistry.get_annotator('rgb',device='cpu'); annotator.attach(product)
         cameras.append((item,local,annotator))
     report['camera_extrinsics'] = [{'camera': item['camera'], 'mount': item['mount'],
+        'placement':item.get('placement'),
         'mount_to_USD_camera_matrix': local.tolist(),
         'mount_to_CV_camera_matrix': (local @ np.diag([1.,-1.,-1.,1.])).tolist(),
         'optical_center_offset_m': float(np.linalg.norm(local[:3,3])),
@@ -349,6 +370,24 @@ try:
         Image.fromarray(pixels(external)).save(out/(tag+'_external_axes.jpg'),quality=90)
         report['snapshots'].append(snapshot)
         print('CAMERA_SNAPSHOT',tag,{k:round(v['black_fraction'],3) for k,v in snapshot['cameras'].items()},flush=True)
+    if args.compare_compact:
+        compact_keys = ['cam_left_wrist_compact','cam_right_wrist_compact']
+        initial_snapshot = next(s for s in report['snapshots'] if s['tag']=='policy_01_00p0s')
+        final_snapshot = next(s for s in report['snapshots'] if s['tag']=='policy_final')
+        maximum_black = max(s['cameras'][k]['black_fraction'] for s in report['snapshots'] for k in compact_keys)
+        initial_object_visible = all(initial_snapshot['cameras'][k]['object_center_projection']['in_frustum'] for k in compact_keys)
+        max_offset = max(x['optical_center_offset_m'] for x in report['camera_extrinsics'] if x['camera'] in compact_keys)
+        legacy_failure_reproduced = final_snapshot['cameras']['cam_left_wrist']['black_fraction']>.85
+        check = {'rig_id':RIG_ID,'rig_signature':report['compact_rig_signature'],
+                 'tested_snapshots':len(report['snapshots']),
+                 'maximum_black_fraction':maximum_black,
+                 'initial_object_in_both_wrist_frustums':initial_object_visible,
+                 'maximum_optical_offset_m':max_offset,
+                 'legacy_blackout_reproduced':legacy_failure_reproduced,
+                 'factory_calibration_confirmed':False}
+        check['passed'] = bool(maximum_black<=.85 and initial_object_visible and max_offset<=.12 and legacy_failure_reproduced)
+        report['compact_camera_regression'] = check
+        print('COMPACT_CAMERA_CHECK_PASS' if check['passed'] else 'COMPACT_CAMERA_CHECK_FAIL',json.dumps(check),flush=True)
     report['complete'] = True
     print('GEOMETRY_CHECK_COMPLETE',out,flush=True)
 except BaseException:

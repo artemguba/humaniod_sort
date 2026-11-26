@@ -1,6 +1,6 @@
 """Bounded fixed-base simulation control with WLA EE poses and Inspire hands.
 
-Virtual wrist cameras are moved outside their own hand geometry. These views
+Virtual wrist cameras are placed outside their own camera housing. These views
 are provisional; this adapter does not establish sensor calibration or task
 success. Inference pauses simulation time, so wall time is not real time.
 """
@@ -148,34 +148,6 @@ try:
     bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(),
                                   [UsdGeom.Tokens.default_, UsdGeom.Tokens.render, UsdGeom.Tokens.proxy])
 
-    def outside_hand_eye(side, mount):
-        # A world-space envelope of the enclosure, palm and fingers avoids
-        # placing the optical centre inside meshes (seen in the first probe).
-        prefix = 'L_' if side == 'left' else 'R_'
-        included = [n for n in links if n.startswith(prefix)]
-        included += [mount, side + '_hand_base_link', side + '_wrist_yaw_link']
-        corners = []
-        for name in included:
-            prim = stage.GetPrimAtPath('/World/Robot/' + name)
-            box = bbox_cache.ComputeUntransformedBound(prim).ComputeAlignedRange()
-            if box.IsEmpty():
-                continue
-            low, high = box.GetMin(), box.GetMax()
-            world = matrix(physical[links.index(name)])
-            for x in (low[0], high[0]):
-                for y in (low[1], high[1]):
-                    for z in (low[2], high[2]):
-                        corners.append(world.Transform(Gf.Vec3d(x, y, z)))
-        if not corners:
-            raise RuntimeError('Cannot determine hand bounds for ' + side)
-        points = np.asarray([list(p) for p in corners])
-        position = physical[links.index(mount), :3].astype(float).copy()
-        # Move to the top of the hand envelope, then slightly towards the test object.
-        direction = np.asarray(case['initial_object_position'][:2]) - position[:2]
-        position[:2] += .04 * direction / max(np.linalg.norm(direction), 1e-9)
-        position[2] = points[:, 2].max() + .06
-        return Gf.Vec3d(*position)
-
     cameras = []
     camera_placements = []
     for key, mount, side in (
@@ -184,9 +156,19 @@ try:
         ('cam_right_wrist', 'right_hand_camera_base_link', 'right'),
     ):
         parent_world = matrix(physical[links.index(mount)])
-        eye = (parent_world.Transform(Gf.Vec3d(.06, 0, .02))
-               if side is None else outside_hand_eye(side, mount))
         focus = np.asarray(case['initial_object_position'])
+        placement = {'rig_id':'head_existing', 'vendor_calibrated':False}
+        if side is None:
+            eye = parent_world.Transform(Gf.Vec3d(.06,0,.02))
+        else:
+            from camera_rig import compact_wrist_eye
+            box = bbox_cache.ComputeUntransformedBound(
+                stage.GetPrimAtPath('/World/Robot/'+mount)).ComputeAlignedRange()
+            if box.IsEmpty():
+                raise RuntimeError('Camera housing has no bounds: '+mount)
+            position,placement = compact_wrist_eye(np.asarray(parent_world).T, focus,
+                                                    (box.GetMin(),box.GetMax()))
+            eye = Gf.Vec3d(*position)
         focal = 18.
         if side is None and reference:
             from trial_scene import head_camera_view
@@ -207,7 +189,8 @@ try:
         annotator.attach(product)
         cameras.append((key, annotator, product))
         camera_placements.append({'camera': key, 'mount': mount, 'initial_eye_world': list(eye),
-                                  'calibrated': False, 'focal_length_mm': focal, 'initial_look_at_world': list(map(float, focus))})
+                                  'calibrated': False, 'placement':placement,
+                                  'focal_length_mm': focal, 'initial_look_at_world': list(map(float, focus))})
         print('CAMERA_PLACED', key, list(eye), flush=True)
     (out / 'camera_placements.json').write_text(json.dumps(camera_placements, indent=2), encoding='utf-8')
 
