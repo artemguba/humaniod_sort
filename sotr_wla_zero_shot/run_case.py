@@ -1,6 +1,6 @@
 """Bounded fixed-base simulation control with WLA EE poses and Inspire hands.
 
-Virtual wrist cameras are placed outside their own camera housing. These views
+Virtual wrist cameras use exact extrinsics from the saved RTX check. These views
 are provisional; this adapter does not establish sensor calibration or task
 success. Inference pauses simulation time, so wall time is not real time.
 """
@@ -26,6 +26,7 @@ parser.add_argument('--observe-only', action='store_true')
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--mode', choices=['expert', 'policy'], required=True)
 parser.add_argument('--reference', type=Path)
+parser.add_argument('--camera-render-check', type=Path, required=True)
 parser.add_argument('--duration', type=float, default=60.)
 parser.add_argument('--port', type=int, default=8610)
 args = parser.parse_args()
@@ -56,6 +57,8 @@ app = SimulationApp({
 child = None
 subscription = None
 try:
+    from camera_rig import load_render_check
+    calibration = load_render_check(args.camera_render_check)
     import omni.usd
     import omni.timeline
     import omni.physics.tensors as tensors
@@ -145,9 +148,6 @@ try:
         return value
 
     physical = transforms()
-    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(),
-                                  [UsdGeom.Tokens.default_, UsdGeom.Tokens.render, UsdGeom.Tokens.proxy])
-
     cameras = []
     camera_placements = []
     for key, mount, side in (
@@ -158,38 +158,43 @@ try:
         parent_world = matrix(physical[links.index(mount)])
         focus = np.asarray(case['initial_object_position'])
         placement = {'rig_id':'head_existing', 'vendor_calibrated':False}
+        focal = 18.
         if side is None:
             eye = parent_world.Transform(Gf.Vec3d(.06,0,.02))
+            if reference:
+                from trial_scene import head_camera_view
+                focus, focal = head_camera_view(list(eye), case['initial_object_position'],
+                                                reference['goal_xyz_m'])
+                print('HEAD_CAMERA_START_AND_GOAL_IN_VIEW focal_mm=', focal, flush=True)
+            camera_world = Gf.Matrix4d().SetLookAt(
+                eye, Gf.Vec3d(*focus), Gf.Vec3d(0, 0, 1)).GetInverse()
+            camera_local = camera_world * parent_world.GetInverse()
         else:
-            from camera_rig import compact_wrist_eye
-            box = bbox_cache.ComputeUntransformedBound(
-                stage.GetPrimAtPath('/World/Robot/'+mount)).ComputeAlignedRange()
-            if box.IsEmpty():
-                raise RuntimeError('Camera housing has no bounds: '+mount)
-            position,placement = compact_wrist_eye(np.asarray(parent_world).T, focus,
-                                                    (box.GetMin(),box.GetMax()))
-            eye = Gf.Vec3d(*position)
-        focal = 18.
-        if side is None and reference:
-            from trial_scene import head_camera_view
-            focus, focal = head_camera_view(list(eye), case['initial_object_position'],
-                                            reference['goal_xyz_m'])
-            print('HEAD_CAMERA_START_AND_GOAL_IN_VIEW focal_mm=', focal, flush=True)
-        camera_world = Gf.Matrix4d().SetLookAt(
-            eye, Gf.Vec3d(*focus), Gf.Vec3d(0, 0, 1)).GetInverse()
+            approved = calibration['cameras'][key]
+            local = np.asarray(approved['mount_to_USD_camera_matrix'])
+            camera_local = Gf.Matrix4d(*local.T.reshape(-1).tolist())
+            camera_world = camera_local * parent_world
+            eye = camera_world.ExtractTranslation()
+            focus = list(camera_world.Transform(Gf.Vec3d(0,0,-1)))
+            focal = approved['focal_length_mm']
+            placement = dict(approved['placement'], loaded_saved_extrinsics=True,
+                             render_check=calibration['source_report'],
+                             render_check_sha256=calibration['source_sha256'])
+            print('CAMERA_EXTRINSICS_LOADED', key, calibration['source_sha256'], flush=True)
         path = '/World/Robot/' + mount + '/WLAControlCamera'
         cam = UsdGeom.Camera.Define(stage, path)
         cam.CreateFocalLengthAttr(focal)
         cam.CreateHorizontalApertureAttr(36.)
         cam.CreateVerticalApertureAttr(36. * 320 / 448)
         cam.CreateClippingRangeAttr(Gf.Vec2f(.005, 20.))
-        UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(camera_world * parent_world.GetInverse())
+        UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(camera_local)
         product = rep.create.render_product(path, (448, 320))
         annotator = rep.AnnotatorRegistry.get_annotator('rgb', device='cpu')
         annotator.attach(product)
         cameras.append((key, annotator, product))
         camera_placements.append({'camera': key, 'mount': mount, 'initial_eye_world': list(eye),
                                   'calibrated': False, 'placement':placement,
+                                  'mount_to_USD_camera_matrix':np.asarray(camera_local).T.tolist(),
                                   'focal_length_mm': focal, 'initial_look_at_world': list(map(float, focus))})
         print('CAMERA_PLACED', key, list(eye), flush=True)
     (out / 'camera_placements.json').write_text(json.dumps(camera_placements, indent=2), encoding='utf-8')

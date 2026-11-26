@@ -2,9 +2,43 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import numpy as np
 
-from sotr_wla_zero_shot.camera_rig import compact_wrist_eye,require_render_check,rig_signature
+from sotr_wla_zero_shot.camera_rig import (compact_wrist_eye, load_render_check,
+    require_render_check, rig_signature, LEGACY_RENDER_SIGNATURE, RENDER_TAGS)
+
+
+def saved_render_report(signature=None):
+    """Real mount geometry, synthetic RGB metrics: test the loader, not RTX."""
+    fixture=json.loads((Path(__file__).parent/'fixtures/wrist_camera_regression.json').read_text())
+    cameras=[]
+    for side in ('left','right'):
+        mount=np.asarray(fixture['poses'][0]['mounts_world'][side])
+        eye,placement=compact_wrist_eye(mount,fixture['focus_world'],
+                                       fixture['bounds'][side+'_hand_camera_base_link'])
+        forward=np.asarray(fixture['focus_world'])-eye;forward/=np.linalg.norm(forward)
+        right=np.cross(forward,[0,0,1]);right/=np.linalg.norm(right)
+        world=np.eye(4);world[:3,:3]=np.column_stack([right,np.cross(right,forward),-forward])
+        world[:3,3]=eye
+        local=np.linalg.inv(mount)@world
+        cameras.append({'camera':f'cam_{side}_wrist_compact',
+                        'mount':f'{side}_hand_camera_base_link','placement':placement,
+                        'mount_to_USD_camera_matrix':local.tolist(),
+                        'mount_to_CV_camera_matrix':(local@np.diag([1,-1,-1,1])).tolist(),
+                        'optical_center_offset_m':float(np.linalg.norm(local[:3,3])),
+                        'focal_length_mm':18.})
+    snapshots=[{'tag':tag,'cameras':{
+        'cam_left_wrist':{'black_fraction':1. if tag=='policy_final' else 0.},
+        **{f'cam_{side}_wrist_compact':{'black_fraction':.004,
+               'object_center_projection':{'in_frustum':True}} for side in ('left','right')}}}
+        for tag in sorted(RENDER_TAGS)]
+    return {'complete':True,'camera_extrinsics':cameras,'snapshots':snapshots,
+            'compact_camera_regression':{'rig_id':'wrist_housing_ray_v1','passed':True,
+                'rig_signature':signature or rig_signature(),'tested_snapshots':8,
+                'maximum_black_fraction':.004,'initial_object_in_both_wrist_frustums':True,
+                'maximum_optical_offset_m':max(c['optical_center_offset_m'] for c in cameras),
+                'legacy_blackout_reproduced':True}}
 
 
 class CompactCameraTests(unittest.TestCase):
@@ -63,7 +97,7 @@ class CompactCameraTests(unittest.TestCase):
             root=Path(directory);folder=root/'logs/wla_geometry_check_test';folder.mkdir(parents=True)
             path=folder/'report.json'
             with self.assertRaises(RuntimeError):require_render_check(root)
-            report={'complete':True,'compact_camera_regression':{'passed':True,'rig_signature':'wrong'}}
+            report=saved_render_report('wrong')
             path.write_text(json.dumps(report))
             with self.assertRaises(RuntimeError):require_render_check(root)
             report['compact_camera_regression']['rig_signature']=rig_signature()
@@ -75,6 +109,48 @@ class CompactCameraTests(unittest.TestCase):
             self.assertEqual(require_render_check(root),path)
             report['complete']=False;path.write_text(json.dumps(report))
             with self.assertRaises(RuntimeError):require_render_check(root)
+
+    def test_approved_matrices_load_without_querying_live_housing(self):
+        with tempfile.TemporaryDirectory(prefix='sotr_camera_test_') as directory:
+            path=Path(directory)/'report.json'
+            report=saved_render_report(LEGACY_RENDER_SIGNATURE)
+            path.write_text(json.dumps(report))
+            # The observed live-startup envelope would fail the old runtime.
+            with self.assertRaises(ValueError):
+                compact_wrist_eye(np.eye(4),[1,0,0],([-.14,-.14,-.14],[.1379,.14,.14]))
+            with patch('sotr_wla_zero_shot.camera_rig.compact_wrist_eye',side_effect=AssertionError('Live recomputation')):
+                loaded=load_render_check(path)
+            for entry in report['camera_extrinsics']:
+                key=entry['camera'].removesuffix('_compact')
+                np.testing.assert_array_equal(loaded['cameras'][key]['mount_to_USD_camera_matrix'],
+                                              entry['mount_to_USD_camera_matrix'])
+            self.assertEqual(loaded['rig_signature'],LEGACY_RENDER_SIGNATURE)
+            self.assertEqual(len(loaded['source_sha256']),64)
+            with patch.dict('sotr_wla_zero_shot.camera_rig.LEGACY_CASE_FILES',{'case.json':'changed'}):
+                with self.assertRaises(ValueError):load_render_check(path)
+
+    def test_invalid_saved_extrinsics_and_fabricated_pass_rejected(self):
+        def missing(r):r['camera_extrinsics'].pop()
+        def duplicate(r):r['camera_extrinsics'].append(r['camera_extrinsics'][0])
+        def wrong_mount(r):r['camera_extrinsics'][0]['mount']='right_hand_camera_base_link'
+        def long_offset(r):r['camera_extrinsics'][0]['mount_to_USD_camera_matrix'][0][3]=.2
+        def reflection(r):r['camera_extrinsics'][0]['mount_to_USD_camera_matrix'][0][0]*=-1
+        def nonfinite(r):r['camera_extrinsics'][0]['mount_to_USD_camera_matrix'][0][3]=float('nan')
+        def wrong_cv(r):r['camera_extrinsics'][0]['mount_to_CV_camera_matrix'][0][0]+=.1
+        def wrong_optics(r):r['camera_extrinsics'][0]['focal_length_mm']=12.
+        def missing_pose(r):r['snapshots'].pop()
+        def blackout(r):r['snapshots'][0]['cameras']['cam_left_wrist_compact']['black_fraction']=1.
+        def missing_target(r):
+            for item in r['snapshots']:
+                if item['tag']=='policy_01_00p0s':
+                    item['cameras']['cam_left_wrist_compact']['object_center_projection']['in_frustum']=False
+        with tempfile.TemporaryDirectory(prefix='sotr_camera_test_') as directory:
+            path=Path(directory)/'report.json'
+            for corrupt in [missing,duplicate,wrong_mount,long_offset,reflection,nonfinite,
+                            wrong_cv,wrong_optics,missing_pose,blackout,missing_target]:
+                with self.subTest(corrupt=corrupt.__name__):
+                    report=saved_render_report();corrupt(report);path.write_text(json.dumps(report))
+                    with self.assertRaises(ValueError):load_render_check(path)
 
 
 if __name__=='__main__':unittest.main()
