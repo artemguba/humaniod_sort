@@ -20,6 +20,31 @@ GitHub хранит код. Окружения, веса, сцены, датас
 
 Заводские привязки камер и точки захвата Unitree пока не подтверждены.
 
+## Проверка на исходном примере Unitree
+
+```bash
+SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
+git -C "$SOTR_ROOT/repo" pull --ff-only
+env -u PYTHONPATH -u LD_LIBRARY_PATH \
+  "$SOTR_ROOT/envs/unifolm_wla/bin/python" -u \
+  "$SOTR_ROOT/repo/tools/unitree_reference.py" --root "$SOTR_ROOT" --gpu 0
+```
+
+Запускается неизменённый `eval_local_episode.py` Unitree из отдельной копии
+зафиксированного коммита. Используются существующие базовые веса и официальный
+`G1_Dex1_HangCup` (загрузка около 8,8 ГБ). Локальные серверы и адаптеры в
+копию исходников не попадают. Пример не запускает Isaac Sim и не обучает модель:
+он сравнивает предсказания с действиями записанного эпизода 0, максимум 900 кадров.
+Ошибка на записи не измеряет успешность физического захвата в замкнутом контуре.
+
+Перед загрузкой модели проверяются три камеры и соответствие нормализации
+датасета базовым весам. Результат: графики абсолютных и относительных поз,
+начальные изображения, лог и отчёт. Архив создаётся и при ошибке:
+`/home/guba_av/IsaacLab/Archive_from_PC/sotr_wla_unitree_reference_result.zip`.
+
+Источники: [штатная оценка Unitree](https://github.com/unitreerobotics/unifolm-wla/blob/main/docs/train_action_expert_en.md#evaluating-a-checkpoint),
+[датасет HangCup](https://huggingface.co/datasets/unitreerobotics/G1_Dex1_HangCup).
+
 ## Подключение существующего сервера
 
 Сервер уже должен содержать рабочие окружения, исходную сцену и данные
