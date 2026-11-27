@@ -45,6 +45,32 @@ env -u PYTHONPATH -u LD_LIBRARY_PATH \
 Источники: [штатная оценка Unitree](https://github.com/unitreerobotics/unifolm-wla/blob/main/docs/train_action_expert_en.md#evaluating-a-checkpoint),
 [датасет HangCup](https://huggingface.co/datasets/unitreerobotics/G1_Dex1_HangCup).
 
+### WBT с многопалыми кистями Inspire
+
+```bash
+SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
+git -C "$SOTR_ROOT/repo" pull --ff-only
+env -u PYTHONPATH -u LD_LIBRARY_PATH \
+  "$SOTR_ROOT/envs/unifolm_wla/bin/python" -u \
+  "$SOTR_ROOT/repo/tools/unitree_reference.py" \
+  --root "$SOTR_ROOT" --gpu 0 --profile wbt-inspire
+```
+
+Используется официальный
+[`G1_WBT_Inspire_Supermarket_Shelf_Organizing`](https://huggingface.co/datasets/unitreerobotics/G1_WBT_Inspire_Supermarket_Shelf_Organizing),
+около 12,3 ГБ. Выбираются схема WBT и статистика `UnifoLM_WBT`; проверяется
+наличие всех 12 каналов пальцев в состоянии и действиях. Эпизод 0 ограничен
+1800 кадрами (60 с записи); модель не обучается, Isaac Sim не запускается.
+
+Официальный оценщик выполняет загрузку модели и предсказания. Дополнительный
+наблюдатель копирует результаты обратной нормализации после предсказания;
+входы модели и вызов предсказания не изменяются. Кроме штатных графиков поз,
+сохраняются график всех 12 каналов пальцев, ошибки по каналам и исходные массивы
+предсказаний/эталона. Названия и порядок каналов берутся из метаданных датасета.
+В штатных графиках поля `L_grip`/`R_grip` относятся к Dex1, а не к кистям Inspire.
+
+Архив WBT: `/home/guba_av/IsaacLab/Archive_from_PC/sotr_wla_unitree_wbt_reference_result.zip`.
+
 ## Подключение существующего сервера
 
 Сервер уже должен содержать рабочие окружения, исходную сцену и данные
