@@ -195,6 +195,9 @@ def main():
             (output/f'frame_{int(frame):06d}_inputs.json').write_text(json.dumps({
                 'reference':reference_summary,'server':actual_summary},indent=2))
             if reference_summary != actual_summary:
+                for camera,(expected,actual) in enumerate(zip(reference_input['image'],adapted['image'])):
+                    expected.save(output/f'frame_{int(frame):06d}_camera{camera}_reference.png')
+                    actual.save(output/f'frame_{int(frame):06d}_camera{camera}_server.png')
                 raise RuntimeError(f'Input preprocessing differs at frame {frame}; model and physics were not started')
             cases.append((int(frame),sample,reference_input,obs))
         report['input_preflight_frames'] = len(cases)
