@@ -7,6 +7,20 @@ playlist.json, 036_wood_block, trajectories/episode_0007.npz, 1320 кадров,
 
 Перед запуском остановить предыдущие WLA/Isaac Sim и обучение.
 
+Текущий сервер использует штатную маску WBT и обработку изображений 336×448.
+Для запуска физики требуется успешное сравнение с оценщиком Unitree:
+
+```bash
+SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
+"$SOTR_ROOT/envs/unifolm_wla/bin/python" -u "$SOTR_ROOT/repo/tools/wbt_parity.py" \
+  --root "$SOTR_ROOT" --gpu 0 --samples 12 --with-physics --physics-duration 60
+```
+
+Этот запуск сначала проверяет сервер на кадрах WBT/Inspire, затем повторяет
+физическую демонстрацию бруска и выполняет одну попытку WLA. Повторная загрузка
+весов не нужна. Режим `--reuse-server` проверяет метаданные внешнего локального
+сервера и не управляет временем жизни его процесса.
+
 После исправления выноса камер сначала требуется проверка отрисовки без WLA:
 
 ```bash

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "object": "036_wood_block",
   "source_episode": "episode_0007",
   "mode": "published base weights, no LoRA, no training",
@@ -18,6 +18,7 @@
   ],
   "gpu_execution": "not available locally; to be checked on server",
   "files": {
+    "wbt_protocol.py": "a1179ef1d83c1fbc425c2f8d58328112c82fc8323a999a241160dea2ae95d41a",
     "assets/standard/Isaac/Props/YCB/Axis_Aligned/036_wood_block.usd": "8d4fa24d16ed45451122fe12be24a66de7043a8a3e3be9c0ac58d197c776f525",
     "assets/standard/Isaac/Props/YCB/Axis_Aligned/Materials/Textures/036_wood_block_COLOR.png": "d8cd6a69ad41c26da2e7608d5aaf8bbf1970fe02933dbe45182d692b1e690990",
     "case.json": "aadf80011034059f6ffbee67e0400edc9d6b5f57013f36e58ed2c8640096bd8b",
@@ -26,17 +27,17 @@
     "object.usda": "9970111569a92a02520e504e0adc8d65f78059e3261de4b86d092718809c5510",
     "oracle.py": "814bafee7385926c8d1a23ec931624b3d9a6c4765e5eaecfd140954472d1e80e",
     "physical_metrics.py": "8ab341c3916e59c1a6268f5371418725cc39fdf85d27f0e1fa4b61ec20c68a09",
-    "README_RU.md": "9d99464d0ead5bbac81c632177d2ab9a182feaf5850cff8a73ecf54b0a3fc802",
-    "request_actions.py": "fd678677cf8d5633bc608aab2e0f04eda8eba57c940bad706d987c82a9de7cf9",
+    "README_RU.md": "2dee8e88eaa59082487efa61aababeb39de67d2e485a47a5377b8a19a2e8aee6",
+    "request_actions.py": "2c54dccc3789be4be0f7abdd8533fe584a8d74b83ca126dafc483da4394672ce",
     "run.sh": "29f1ebe793ec70b4b0c8ab68e2c3585f14ee6906255f5cb42fb73b928743d4ef",
-    "run_batch.py": "0bc5634cd1c7af6a9bd7679fc0c0ed5b5f11070a8b07f96ef8ac07391d196a02",
+    "run_batch.py": "45156414a85daaa91e3d5f079ddb073605207ab1d1dd37f01f1d0c82618d0546",
     "run_case.py": "a13cdcecd7132e531b51a0eb04f28e0529c3fc22e3f546dc6172cdba242f359c",
     "run_server.sh": "f9ca2a7e13f27284d8e1686293621b1fc50d854f16fc27e0394275ab9a49cebf",
     "trajectories/episode_0007.npz": "aed3014b0158eae7970fe2cd8419f556f6168351215f9afdf899e1e365e3cecf",
     "trial_scene.py": "fddabb8296b00289523da9c96322884807519ace6543b58f76bd461bbf8e9a67",
     "video.py": "47a0a1ecad2266289b2eaf8a68cc370012b5710c071ee41c0fd75c283042e113",
-    "wbt_server.py": "9a38431e76308bdd7f75c4d854e0fbe2e27ae7c54fdbf046fa3d63c035a9c423",
-    "zero_shot_contract.py": "f664b825088ec3fd3dbc3e010ccf335ba0fbf2056039deaba3bfa2df08b21e88",
+    "wbt_server.py": "cc5bdc956796fefb8fb54f9ca9cbcf9726cac7f0b18fe24d409814892a7cb5ab",
+    "zero_shot_contract.py": "aba03b3d1065456f6d62aa636af9cf9ddb92de152a7513882915769b2cb4c3df",
     "camera_rig.py": "3b8c096c4175a51a3389c97994a64efc8e3e2292c2c8f0ff97f44935dd990063"
   }
 }

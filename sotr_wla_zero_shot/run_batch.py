@@ -41,6 +41,7 @@ def main():
     parser.add_argument('--trials', type=int, default=5)
     parser.add_argument('--duration', type=float, default=60.)
     parser.add_argument('--port', type=int, default=8610)
+    parser.add_argument('--reuse-server', action='store_true',help='Use a verified local endpoint without owning its process')
     args = parser.parse_args()
     if not 1 <= args.trials <= 5 or not 3 <= args.duration <= 120:
         parser.error('Use 1..5 trials and 3..120 simulation seconds')
@@ -72,16 +73,28 @@ def main():
                 raise RuntimeError('Package is incomplete or modified: ' + relative)
         for path in [sim_python, wla_python, root / 'scene_and_example_trajectory/scene.usda',
                      root / 'models/UnifoLM-WLA-1.0-Base/checkpoints/model.safetensors',
-                     root / 'unifolm-wla/model_server/action_server_sotr.py']:
+                     root / 'unifolm-wla/model_server/action_server_wbc_msgpack_unitree.py']:
             if not path.is_file():
                 raise FileNotFoundError(path)
-        with socket.socket() as port_check:
-            port_check.bind(('127.0.0.1', args.port))
-        gpu = subprocess.run(['nvidia-smi', '--id=' + os.environ.get('SOTR_INFERENCE_GPU', '0'),
-                              '--query-gpu=memory.free', '--format=csv,noheader,nounits'],
-                             text=True, capture_output=True, check=True)
-        if int(gpu.stdout.strip()) < 18000:
-            raise RuntimeError('Inference GPU has less than 18000 MiB free. Stop the previous WLA server/training first.')
+        from zero_shot_contract import require_server_parity
+        parity = require_server_parity(root)
+        report['server_parity_check'] = str(parity)
+        (run/'server_parity_check.json').write_bytes(parity.read_bytes())
+        if args.reuse_server:
+            check = subprocess.run([str(wla_python),str(package/'request_actions.py'),'--root',str(root),
+                                    '--port',str(args.port),'--check'],env=env,
+                                   text=True,capture_output=True,timeout=60)
+            (run/'endpoint_preflight.log').write_text(check.stdout+check.stderr)
+            if check.returncode:
+                raise RuntimeError('External endpoint verification failed; physics was not started')
+        else:
+            with socket.socket() as port_check:
+                port_check.bind(('127.0.0.1', args.port))
+            gpu = subprocess.run(['nvidia-smi', '--id=' + os.environ.get('SOTR_INFERENCE_GPU', '0'),
+                                  '--query-gpu=memory.free', '--format=csv,noheader,nounits'],
+                                 text=True, capture_output=True, check=True)
+            if int(gpu.stdout.strip()) < 18000:
+                raise RuntimeError('Inference GPU has less than 18000 MiB free. Stop the previous WLA server/training first.')
         from camera_rig import require_render_check,load_render_check
         render_check = require_render_check(root)
         report['camera_render_check'] = str(render_check)
@@ -115,14 +128,15 @@ def main():
             return 2
 
         print('EXPERT_PHYSICAL_TRANSFER_CONFIRMED', reference['goal_xyz_m'], flush=True)
-        print('LOADING_BASE_MODEL_WITHOUT_LORA', flush=True)
-        server_log = (run / 'server.log').open('w')
-        server = subprocess.Popen(['bash', str(package / 'run_server.sh'), '--port', str(args.port)],
-                                  stdout=server_log, stderr=subprocess.STDOUT, env=env)
+        if not args.reuse_server:
+            print('LOADING_BASE_MODEL_WITHOUT_LORA', flush=True)
+            server_log = (run / 'server.log').open('w')
+            server = subprocess.Popen(['bash', str(package / 'run_server.sh'), '--port', str(args.port)],
+                                      stdout=server_log, stderr=subprocess.STDOUT, env=env)
         deadline = time.monotonic() + 1200
         last_notice = 0.
         while True:
-            if server.poll() is not None:
+            if server is not None and server.poll() is not None:
                 raise RuntimeError('Base server exited; inspect server.log')
             if time.monotonic() > deadline:
                 raise TimeoutError('Base server did not start within 20 minutes')

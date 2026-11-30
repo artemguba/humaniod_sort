@@ -21,7 +21,7 @@ import msgpack_numpy as codec
 with connect(f'ws://127.0.0.1:{args.port}', open_timeout=10,
              max_size=64*1024*1024, ping_interval=None) as ws:
     metadata = codec.unpackb(ws.recv(timeout=30))
-    identity = check_endpoint(metadata)
+    identity = check_endpoint(metadata,args.root)
     print('BASE_MODEL_NO_LORA_CONFIRMED', json.dumps(identity), flush=True)
     if not args.check:
         if args.observations is None or args.output is None:
