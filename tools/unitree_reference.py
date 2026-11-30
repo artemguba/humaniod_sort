@@ -86,6 +86,19 @@ def prepare_config(source, data, cache, output, profile='dex1'):
     return path
 
 
+def finger_channel_names(features):
+    """LeRobot load_info converts JSON shape lists into tuples."""
+    result = {}
+    for side in ('left','right'):
+        feature = features['action.'+side+'_fig6d']
+        names = feature.get('names')
+        if (tuple(feature['shape']) != (6,) or not isinstance(names,(list,tuple))
+                or len(names) != 6):
+            raise ValueError('Expected six named finger channels for '+side)
+        result[side] = list(names)
+    return result
+
+
 def check_dataset(source, config, base, output, source_name=SOURCE_NAME):
     """Use the vendor loader before spending minutes loading model weights."""
     import numpy as np
@@ -119,12 +132,7 @@ def check_dataset(source, config, base, output, source_name=SOURCE_NAME):
         if not (action_mask[7:13].all() and action_mask[20:26].all()
                 and state_mask[10:16].all() and state_mask[26:32].all()):
             raise ValueError('WBT sample must enable all 12 hand action/state channels')
-        result['finger_channels'] = {}
-        for side in ('left','right'):
-            feature = metadata.features['action.'+side+'_fig6d']
-            if feature['shape'] != [6] or len(feature.get('names',[])) != 6:
-                raise ValueError('Expected six named finger channels for '+side)
-            result['finger_channels'][side] = feature['names']
+        result['finger_channels'] = finger_channel_names(metadata.features)
         result['action_mask'] = action_mask.tolist()
         result['state_mask'] = state_mask.tolist()
     return result

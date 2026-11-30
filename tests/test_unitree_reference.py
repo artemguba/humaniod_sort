@@ -9,13 +9,31 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from tools.unitree_reference import base_identity, collect, export_official_source, prepare_config
+from tools.unitree_reference import (base_identity, collect, export_official_source,
+                                    finger_channel_names, prepare_config)
 from tools.unitree_reference_observer import ActionRecorder, hand_metrics, observed_unnormalize
 from tools import unitree_reference_observer
 import numpy as np
 
 
 class UnitreeReferenceTests(unittest.TestCase):
+    def test_finger_metadata_accepts_json_and_lerobot_shapes(self):
+        names=['thumb_oc','thumb_lat','index','middle','ring','little']
+        for shape in ([6],(6,)):
+            with self.subTest(shape=shape):
+                features={'action.'+side+'_fig6d':{'shape':shape,'names':names.copy()}
+                          for side in ('left','right')}
+                result=finger_channel_names(features)
+                self.assertEqual(result,{'left':names,'right':names})
+                self.assertIsNot(result['left'],features['action.left_fig6d']['names'])
+
+    def test_invalid_finger_width_or_names_still_rejected(self):
+        for shape,names in [((5,),['a']*6),((2,3),['a']*6),((6,),['a']*5),((6,),None)]:
+            with self.subTest(shape=shape,names=names):
+                features={'action.'+side+'_fig6d':{'shape':shape,'names':names}
+                          for side in ('left','right')}
+                with self.assertRaises(ValueError):finger_channel_names(features)
+
     def test_clean_export_ignores_local_changes_and_custom_server(self):
         with tempfile.TemporaryDirectory(prefix='sotr_reference_') as directory:
             root=Path(directory);repo=root/'repo';repo.mkdir();output=root/'run';output.mkdir()
