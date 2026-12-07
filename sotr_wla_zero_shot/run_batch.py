@@ -2,7 +2,6 @@
 import argparse
 from datetime import datetime
 import json
-import hashlib
 import os
 from pathlib import Path
 import socket
@@ -37,6 +36,7 @@ def tee_run(command, logfile, env):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', type=Path, required=True)
+    parser.add_argument('--gpu', type=int, default=1,help='Isaac Sim GPU index')
     parser.add_argument('--gui', action='store_true')
     parser.add_argument('--trials', type=int, default=5)
     parser.add_argument('--duration', type=float, default=60.)
@@ -45,6 +45,8 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.trials <= 5 or not 3 <= args.duration <= 120:
         parser.error('Use 1..5 trials and 3..120 simulation seconds')
+    if args.gpu < 0:
+        parser.error('Use a nonnegative simulation GPU index')
     root = args.root.resolve()
     package = Path(__file__).resolve().parent
     case = json.loads((package / 'case.json').read_text())
@@ -66,16 +68,9 @@ def main():
     server_log = None
     exit_code = 1
     try:
-        manifest = json.loads((package / 'package_manifest.json').read_text())
-        for relative, expected_hash in manifest['files'].items():
-            file = package / relative
-            if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != expected_hash:
-                raise RuntimeError('Package is incomplete or modified: ' + relative)
-        for path in [sim_python, wla_python, root / 'scene_and_example_trajectory/scene.usda',
-                     root / 'models/UnifoLM-WLA-1.0-Base/checkpoints/model.safetensors',
-                     root / 'unifolm-wla/model_server/action_server_wbc_msgpack_unitree.py']:
-            if not path.is_file():
-                raise FileNotFoundError(path)
+        from runtime_check import check_physics_runtime
+        readiness = check_physics_runtime(root)
+        report['runtime_preflight'] = readiness
         from zero_shot_contract import require_server_parity
         parity = require_server_parity(root)
         report['server_parity_check'] = str(parity)
@@ -95,18 +90,17 @@ def main():
                                  text=True, capture_output=True, check=True)
             if int(gpu.stdout.strip()) < 18000:
                 raise RuntimeError('Inference GPU has less than 18000 MiB free. Stop the previous WLA server/training first.')
-        from camera_rig import require_render_check,load_render_check
-        render_check = require_render_check(root)
+        render_check = Path(readiness['camera_render_check'])
         report['camera_render_check'] = str(render_check)
         saved_render_check = run / 'camera_render_check.json'
         saved_render_check.write_bytes(render_check.read_bytes())
-        calibration = load_render_check(saved_render_check)
-        report['camera_rig_signature'] = calibration['rig_signature']
-        report['camera_render_check_sha256'] = calibration['source_sha256']
+        report['camera_rig_signature'] = readiness['camera_rig_signature']
+        report['camera_render_check_sha256'] = readiness['camera_render_check_sha256']
         print('COMPACT_CAMERA_RENDER_CHECK_CONFIRMED',render_check,flush=True)
 
         def simulation(mode, directory, reference=None):
             command = [str(sim_python), '-u', str(package / 'run_case.py'), '--root', str(root),
+                       '--gpu', str(args.gpu),
                        '--mode', mode, '--output', str(directory), '--duration', str(args.duration),
                        '--port', str(args.port), '--chunk-steps', '5',
                        '--camera-render-check', str(saved_render_check)]

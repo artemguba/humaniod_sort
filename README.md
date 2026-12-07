@@ -80,11 +80,21 @@ env -u PYTHONPATH -u LD_LIBRARY_PATH \
 ```bash
 SOTR_ROOT=/mnt/data/home/guba_av/sotr_humanoid
 git -C "$SOTR_ROOT/repo" pull --ff-only
-"$SOTR_ROOT/envs/unifolm_wla/bin/python" "$SOTR_ROOT/repo/tools/deploy_server.py" --root "$SOTR_ROOT"
-env -u PYTHONPATH -u LD_LIBRARY_PATH \
-  "$SOTR_ROOT/envs/unifolm_wla/bin/python" -u "$SOTR_ROOT/repo/tools/wbt_parity.py" \
-  --root "$SOTR_ROOT" --gpu 0 --samples 12 --with-physics --physics-duration 60
+bash "$SOTR_ROOT/repo/tools/run_wbt_check.sh"
 ```
+
+Команда проверяет исходники и обновляет рабочие копии кода. До загрузки весов
+проверяются файлы сцены, контрольные суммы пакета и ассетов, интерпретаторы окружений и
+сохранённые матрицы камер. Isaac Sim на этом этапе не импортируется.
+Ошибки файлов перечисляются вместе. GPU 0 используется для WLA, GPU 1 — для
+физики; индексы можно изменить через `--gpu` и `--physics-gpu`.
+
+Для отдельной проверки без загрузки модели и запуска физики:
+`bash "$SOTR_ROOT/repo/tools/run_wbt_check.sh" --preflight-only`.
+Этот режим проверяет также входы на записанных кадрах и не требует свободной
+памяти GPU. Он не разрешает физический запуск: сравнение предсказаний ещё
+не выполнено. Итоговая строка `WBT_RUN_RESULT` и поля `status`/`failed_stage`
+в отчёте показывают результат и этап ошибки.
 
 Тест использует уже скачанный WBT/Inspire. Проверяются одинаковые сырые RGB-кадры,
 порядок камер, нормализованное состояние, маски и инструкция. До загрузки весов

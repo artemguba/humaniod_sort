@@ -18,6 +18,7 @@
   ],
   "gpu_execution": "not available locally; to be checked on server",
   "files": {
+    "runtime_check.py": "16b019e0f8bdb68b933715d641adfe4c2be3b21fb4c16ae51a52add9ef26d503",
     "wbt_protocol.py": "a1179ef1d83c1fbc425c2f8d58328112c82fc8323a999a241160dea2ae95d41a",
     "assets/standard/Isaac/Props/YCB/Axis_Aligned/036_wood_block.usd": "8d4fa24d16ed45451122fe12be24a66de7043a8a3e3be9c0ac58d197c776f525",
     "assets/standard/Isaac/Props/YCB/Axis_Aligned/Materials/Textures/036_wood_block_COLOR.png": "d8cd6a69ad41c26da2e7608d5aaf8bbf1970fe02933dbe45182d692b1e690990",
@@ -30,7 +31,7 @@
     "README_RU.md": "2dee8e88eaa59082487efa61aababeb39de67d2e485a47a5377b8a19a2e8aee6",
     "request_actions.py": "2c54dccc3789be4be0f7abdd8533fe584a8d74b83ca126dafc483da4394672ce",
     "run.sh": "29f1ebe793ec70b4b0c8ab68e2c3585f14ee6906255f5cb42fb73b928743d4ef",
-    "run_batch.py": "45156414a85daaa91e3d5f079ddb073605207ab1d1dd37f01f1d0c82618d0546",
+    "run_batch.py": "c34084c2dcbf6eb47fe15a34b43486619f4e38ad35643f29247dd25d493485e6",
     "run_case.py": "a13cdcecd7132e531b51a0eb04f28e0529c3fc22e3f546dc6172cdba242f359c",
     "run_server.sh": "f9ca2a7e13f27284d8e1686293621b1fc50d854f16fc27e0394275ab9a49cebf",
     "trajectories/episode_0007.npz": "aed3014b0158eae7970fe2cd8419f556f6168351215f9afdf899e1e365e3cecf",

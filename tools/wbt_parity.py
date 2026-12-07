@@ -191,21 +191,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--gpu',type=int,default=0)
+    parser.add_argument('--physics-gpu',type=int,default=1)
     parser.add_argument('--port',type=int,default=8612)
     parser.add_argument('--samples',type=int,default=12)
     parser.add_argument('--with-physics',action='store_true')
+    parser.add_argument('--preflight-only',action='store_true',
+                        help='Check files and recorded inputs without loading weights or starting physics')
     parser.add_argument('--physics-duration',type=float,default=60.)
     args = parser.parse_args()
     if not 12 <= args.samples <= 60 or not 3 <= args.physics_duration <= 60:
         parser.error('Use 12..60 samples and 3..60 simulation seconds')
-    if args.gpu < 0 or not 1 <= args.port <= 65535:
-        parser.error('Use a nonnegative GPU index and port 1..65535')
+    if min(args.gpu,args.physics_gpu) < 0 or not 1 <= args.port <= 65535:
+        parser.error('Use nonnegative GPU indices and port 1..65535')
+    if args.with_physics and args.gpu == args.physics_gpu:
+        parser.error('Inference and physics must use separate GPUs')
     root = args.root.resolve()
     output = root/'logs'/('wla_wbt_parity_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
     output.mkdir(parents=True)
     report = {'comparison_passed':False,'websocket_tested':False,'samples':[],'input_preflight':[],
+              'status':'RUNNING','stage':'runtime_preflight','preflight_only':args.preflight_only,
               'training':False,'lora_used':False,'physics_requested':args.with_physics,
-              'shared_strictly_loaded_model':True,'raw_camera_frames_compared':True,
+              'physics_started':False,'inference_gpu':args.gpu,'physics_gpu':args.physics_gpu,
+              'shared_strictly_loaded_model':False,'raw_camera_frames_compared':False,
               'previous_runtime_differences':{'image_size_before':[320,448],'image_size_native':[336,448],
                   'action_dimensions_before':27,'action_dimensions_native':49}}
     active = None
@@ -223,8 +230,12 @@ def main():
                               ('TRITON_CACHE_DIR','cache/triton'),('XDG_CACHE_HOME','cache'),
                               ('MPLCONFIGDIR','cache/matplotlib'),('TMPDIR','tmp')]:
             path = root/directory;path.mkdir(parents=True,exist_ok=True);os.environ[key] = str(path)
-        with socket.socket() as check:
-            check.bind(('127.0.0.1',args.port))
+        sys.path.insert(0,str(root/'sotr_wla_zero_shot'))
+        if args.with_physics:
+            from runtime_check import check_physics_runtime
+            report['runtime_preflight'] = check_physics_runtime(root)
+            print('PHYSICS_RUNTIME_READY',json.dumps(report['runtime_preflight']),flush=True)
+        report['stage'] = 'dataset_preflight'
         profile = PROFILES['wbt-inspire']
         data = root/'datasets/unitree_reference'
         if not (data/profile['data_folder']/profile['dataset'].split('/')[-1]/'meta/info.json').is_file():
@@ -239,16 +250,13 @@ def main():
         from unifolm_wla.dataloader.multi_source_dataset.single_source_dataset import create_single_source_dataset
         training = load_config(config_path)
         dataset = create_single_source_dataset(training.datasets[0],training)
-        sys.path.insert(0,str(root/'sotr_wla_zero_shot'))
         sys.path.insert(0,str(source/'model_server/tools'))
         import msgpack_numpy as codec
         from websockets.sync.client import connect
         from wbt_server import create_server
         from wbt_protocol import input_summary,prepare
         from zero_shot_contract import check_endpoint,comparison_signature
-        import torch
-        if not torch.cuda.is_available() or torch.cuda.mem_get_info()[0] < 18000*1024**2:
-            raise RuntimeError('Comparison requires 18000 MiB free on the selected GPU')
+        report['stage'] = 'input_preflight'
         frames = np.linspace(0,min(1800,report['dataset_check']['episode_frames'])-1,args.samples,dtype=int)
         keys = [item.key for item in training.datasets[0].image_keys]
         stats = json.loads((base/'dataset_statistics.json').read_text())['UnifoLM_WBT']
@@ -277,14 +285,29 @@ def main():
                 raise RuntimeError(f'Input preprocessing differs at frame {frame}: {fields}; model and physics were not started')
             cases.append((int(frame),sample,reference_input,obs))
         report['input_preflight_frames'] = len(cases)
+        report['raw_camera_frames_compared'] = True
         print('WBT_INPUT_PREFLIGHT_PASS',len(cases),'frames before loading weights',flush=True)
+        if args.preflight_only:
+            report['status'] = 'WBT_INPUT_PREFLIGHT_PASS'
+            report['stage'] = 'complete'
+            return 0
+        report['stage'] = 'gpu_preflight'
+        import torch
+        if not torch.cuda.is_available() or torch.cuda.mem_get_info()[0] < 18000*1024**2:
+            raise RuntimeError('Comparison requires 18000 MiB free on the selected GPU')
+        with socket.socket() as check:
+            check.bind(('127.0.0.1',args.port))
+        report['stage'] = 'model_loading'
+        save()
         print('LOADING_ONE_BASE_MODEL_FOR_NATIVE_AND_WEBSOCKET',flush=True)
         model = official.load_model(base/'checkpoints/model.safetensors',base_vlm=str(base/'tokenizer'))
+        report['shared_strictly_loaded_model'] = True
         config = argparse.Namespace(ckpt_path=str(base/'checkpoints/model.safetensors'),
                                    instruction='',use_bf16=True,unnorm_key='UnifoLM_WBT')
         server = create_server(config,root,model=model,comparison=True)
         report['signature'] = comparison_signature(root)
         active = LocalServer(server,args.port);active.start()
+        report['stage'] = 'inference_comparison'
         def seed(value):
             random.seed(value);np.random.seed(value);torch.manual_seed(value)
         with connect('ws://127.0.0.1:'+str(args.port),open_timeout=15,
@@ -332,11 +355,14 @@ def main():
         report['status'] = 'WBT_SERVER_PARITY_PASS'
         save();print(report['status'],flush=True)
         if args.with_physics:
+            report['stage'] = 'physics'
+            report['physics_started'] = True
+            save()
             physical_archive = Path('/home/guba_av/IsaacLab/Archive_from_PC/sotr_wla_zero_shot_result.zip')
             previous_archive_mtime = physical_archive.stat().st_mtime_ns if physical_archive.is_file() else None
             print('STARTING_ONE_PHYSICS_TRIAL_WITH_THE_VERIFIED_SERVER',flush=True)
             command = ['bash',str(root/'sotr_wla_zero_shot/run.sh'),'--reuse-server','--port',str(args.port),
-                       '--trials','1','--duration',str(args.physics_duration)]
+                       '--gpu',str(args.physics_gpu),'--trials','1','--duration',str(args.physics_duration)]
             try:
                 code = run_logged(command,root,output/'physics.log')
             finally:
@@ -354,15 +380,22 @@ def main():
                         'manual_grasp_and_release_review_required':True}
             if code or not fresh_physics_archive:
                 raise RuntimeError('Physics run did not finish; inspect physics.log and the physics archive')
+            report['status'] = 'WBT_PARITY_AND_PHYSICS_COMPLETE'
+        report['stage'] = 'complete'
         exit_code = 0
     except KeyboardInterrupt:
-        report['error'] = 'Interrupted';exit_code = 130
+        report.update(status='INTERRUPTED',failed_stage=report['stage'],error='Interrupted')
+        exit_code = 130
     except Exception:
+        report.update(status='FAILED',failed_stage=report['stage'])
         report['error'] = traceback.format_exc();print(report['error'],flush=True)
     finally:
         if active is not None:
             active.close()
-        save();package(output,root,fresh_physics_archive)
+        save()
+        print('WBT_RUN_RESULT',json.dumps({key:report[key] for key in
+              ('status','stage','comparison_passed','physics_started')}),flush=True)
+        package(output,root,fresh_physics_archive)
     return exit_code
 
 
