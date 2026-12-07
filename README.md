@@ -1,3 +1,5 @@
+> Ветка FTP: [отдельная копия с официальным G1 Inspire FTP](sotr_g1_ftp/README.md). Используйте её новый запуск; команды ниже относятся к исходному проекту.
+
 # humaniod_sort
 
 Код проекта `sotr_humanoid`: Isaac Sim, G1 Inspire и UniFoLM-WLA.

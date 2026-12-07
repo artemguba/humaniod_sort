@@ -13,7 +13,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     checked = 0
-    for directory in [root/'tools'] + sorted(root.glob('sotr_wla_*')):
+    for directory in [root/'tools'] + sorted(root.glob('sotr_wla_*')) + sorted(root.glob('sotr_g1_*')):
         for file in directory.rglob('*'):
             if not file.is_file() or '__pycache__' in file.parts:
                 continue
