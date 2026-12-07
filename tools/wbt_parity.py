@@ -21,6 +21,77 @@ except ImportError:
                                    check_dataset,run_logged)
 
 
+def compare_inputs(reference: dict, actual: dict) -> dict:
+    """Explain exact differences between two input_summary() results.
+
+    Equality remains strict: the maximum state error is diagnostic, not a
+    tolerance. Invalid/nonfinite states fail even when both contain NaN.
+    None means the state error could not be computed safely.
+    """
+    different_fields = []
+    state_max_abs_error = None
+
+    def equal_values(expected, received):
+        try:
+            return bool(np.array_equal(expected,received))
+        except (TypeError,ValueError):
+            return False
+
+    # Metadata and masks are compared by value and shape, without broadcasting.
+    fields = ('lang','arm_type','robot_type','image_roles','state_mask','action_mask')
+    for field in fields:
+        if field not in reference or field not in actual or not equal_values(reference[field],actual[field]):
+            different_fields.append(field)
+
+    # State must be a nonempty, finite, one-dimensional real numeric vector.
+    state_equal = False
+    if 'state' in reference and 'state' in actual:
+        try:
+            expected = np.asarray(reference['state'])
+            received = np.asarray(actual['state'])
+            valid = (expected.ndim == received.ndim == 1 and expected.size > 0
+                     and expected.shape == received.shape
+                     and expected.dtype.kind in 'iuf' and received.dtype.kind in 'iuf'
+                     and np.isfinite(expected).all() and np.isfinite(received).all())
+            if valid:
+                state_equal = bool(np.array_equal(expected,received))
+                with np.errstate(over='ignore',invalid='ignore'):
+                    error = np.max(np.abs(expected.astype(np.float64)-received.astype(np.float64)))
+                if np.isfinite(error):
+                    state_max_abs_error = float(error)
+        except (TypeError,ValueError,OverflowError):
+            pass
+    if not state_equal:
+        different_fields.append('state')
+
+    # Check the count before zip so an extra/missing camera cannot be ignored.
+    expected_images = reference.get('images')
+    received_images = actual.get('images')
+    if not isinstance(expected_images,(list,tuple)) or not isinstance(received_images,(list,tuple)):
+        different_fields.append('images')
+    else:
+        if len(expected_images) != len(received_images):
+            different_fields.append('images.length')
+        for index,(expected,received) in enumerate(zip(expected_images,received_images)):
+            prefix = f'images[{index}]'
+            if not isinstance(expected,dict) or not isinstance(received,dict):
+                different_fields.append(prefix)
+                continue
+            names = ['shape','sha256']+sorted((set(expected)|set(received))-{'shape','sha256'})
+            for name in names:
+                if name not in expected or name not in received or not equal_values(expected[name],received[name]):
+                    different_fields.append(prefix+'.'+name)
+
+    # Preserve the old whole-dictionary check if a future summary gains fields.
+    known = set(fields)|{'state','images'}
+    for field in sorted((set(reference)|set(actual))-known):
+        if field not in reference or field not in actual or not equal_values(reference[field],actual[field]):
+            different_fields.append(field)
+
+    return {'passed':not different_fields,'different_fields':different_fields,
+            'state_max_abs_error':state_max_abs_error}
+
+
 def observations(sample,raw,keys):
     """Only current state/images and instruction; no recorded future actions."""
     state = np.asarray(sample['state_unnorm'],dtype=np.float32)
@@ -132,7 +203,7 @@ def main():
     root = args.root.resolve()
     output = root/'logs'/('wla_wbt_parity_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
     output.mkdir(parents=True)
-    report = {'comparison_passed':False,'websocket_tested':False,'samples':[],
+    report = {'comparison_passed':False,'websocket_tested':False,'samples':[],'input_preflight':[],
               'training':False,'lora_used':False,'physics_requested':args.with_physics,
               'shared_strictly_loaded_model':True,'raw_camera_frames_compared':True,
               'previous_runtime_differences':{'image_size_before':[320,448],'image_size_native':[336,448],
@@ -192,13 +263,18 @@ def main():
             obs = observations(sample,raw,keys)
             adapted = prepare(obs,norm,'')['example']
             reference_summary,actual_summary = input_summary(reference_input),input_summary(adapted)
+            comparison = compare_inputs(reference_summary,actual_summary)
+            report['input_preflight'].append({'frame':int(frame),**comparison})
             (output/f'frame_{int(frame):06d}_inputs.json').write_text(json.dumps({
-                'reference':reference_summary,'server':actual_summary},indent=2))
-            if reference_summary != actual_summary:
+                'reference':reference_summary,'server':actual_summary,'comparison':comparison},indent=2))
+            if not comparison['passed']:
+                save()
+                print('WBT_INPUT_DIFFERENCE',json.dumps(comparison),flush=True)
                 for camera,(expected,actual) in enumerate(zip(reference_input['image'],adapted['image'])):
                     expected.save(output/f'frame_{int(frame):06d}_camera{camera}_reference.png')
                     actual.save(output/f'frame_{int(frame):06d}_camera{camera}_server.png')
-                raise RuntimeError(f'Input preprocessing differs at frame {frame}; model and physics were not started')
+                fields = ', '.join(comparison['different_fields'])
+                raise RuntimeError(f'Input preprocessing differs at frame {frame}: {fields}; model and physics were not started')
             cases.append((int(frame),sample,reference_input,obs))
         report['input_preflight_frames'] = len(cases)
         print('WBT_INPUT_PREFLIGHT_PASS',len(cases),'frames before loading weights',flush=True)
@@ -234,8 +310,9 @@ def main():
                 result = codec.unpackb(reply)
                 debug = result.pop('_sotr_debug')
                 actual = np.asarray(debug['normalized_actions'])
+                comparison = compare_inputs(input_summary(reference_input),debug['prepared'])
                 detail = {'frame':int(frame),'seed':41000+index,
-                          'model_inputs_equal':input_summary(reference_input)==debug['prepared'],
+                          'model_inputs_equal':comparison['passed'],'input_comparison':comparison,
                           'normalized_action_max_abs_error':float(np.max(np.abs(reference-actual))),
                           'decoded_action_errors':output_errors(reference,result,np.asarray(sample['state_unnorm']),official,norm)}
                 detail['passed'] = bool(detail['model_inputs_equal'] and
@@ -245,7 +322,8 @@ def main():
                 np.savez_compressed(output/f'frame_{int(frame):06d}.npz',reference_normalized=reference,
                                     server_normalized=actual,state=np.asarray(sample['state_unnorm']))
                 (output/f'frame_{int(frame):06d}_inputs.json').write_text(json.dumps({
-                    'reference':input_summary(reference_input),'server':debug['prepared']},indent=2))
+                    'reference':input_summary(reference_input),'server':debug['prepared'],
+                    'comparison':comparison},indent=2))
                 print('WBT_PARITY_FRAME',json.dumps(detail),flush=True)
                 save()
                 if not detail['passed']:

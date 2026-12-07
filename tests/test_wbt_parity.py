@@ -16,7 +16,7 @@ import numpy as np
 
 from sotr_wla_zero_shot import wbt_protocol as protocol
 from sotr_wla_zero_shot.zero_shot_contract import comparison_signature,require_server_parity,check_endpoint
-from tools.wbt_parity import LocalServer,observations,output_errors
+from tools.wbt_parity import LocalServer,compare_inputs,observations,output_errors
 
 ROOT=Path(__file__).resolve().parents[1]
 REFERENCE=json.loads((ROOT/'tests/fixtures/wbt_reference_contract.json').read_text())
@@ -201,6 +201,10 @@ class WebsocketTests(unittest.TestCase):
                     result=codec.unpackb(reply)
                 debug=result.pop('_sotr_debug')
                 np.testing.assert_array_equal(debug['normalized_actions'],predicted)
+                expected=protocol.prepare(obs,server._norm_arrays['UnifoLM_WBT'],'fallback')['example']
+                comparison=compare_inputs(protocol.input_summary(expected),debug['prepared'])
+                self.assertTrue(comparison['passed'],comparison)
+                self.assertEqual(comparison['state_max_abs_error'],0.)
                 self.assertNotIn('action',model.last_input)
                 state,_=protocol.raw_state(obs)
                 norm=server._norm_arrays['UnifoLM_WBT']
